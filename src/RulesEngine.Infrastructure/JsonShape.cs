@@ -63,7 +63,9 @@ internal sealed class JsonShape(JsonSerializerOptions options)
         value.Deserialize(property.PropertyType, OptionsFor(declaring, property));
 
     private static bool IsBindingFailure(Exception exception) =>
-        exception is JsonException or NotSupportedException or FormatException or InvalidOperationException;
+        // ArgumentException covers an input type whose constructor or setter rejects a value.
+        exception is JsonException or NotSupportedException or FormatException or InvalidOperationException
+            or ArgumentException;
 
     private static string Combine(string path, string name) => path.Length == 0 ? name : $"{path}.{name}";
 

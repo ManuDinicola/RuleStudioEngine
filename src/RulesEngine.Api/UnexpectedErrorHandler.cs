@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics;
+using RulesEngine.Application;
 
 namespace RulesEngine.Api;
 
@@ -13,7 +14,9 @@ internal sealed class UnexpectedErrorHandler(ILogger<UnexpectedErrorHandler> log
         {
             problem = badRequest.StatusCode == StatusCodes.Status413PayloadTooLarge
                 ? ApiProblems.PayloadTooLarge()
-                : ApiProblems.RequestInvalid([]);
+                // The server's status is kept, for example 408 for a body sent too slowly.
+                : ApiProblems.RequestInvalid(
+                    [new ValidationError("", "the request could not be read")], badRequest.StatusCode);
         }
         else
         {

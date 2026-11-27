@@ -5,9 +5,10 @@ namespace RulesEngine.Api;
 /// <summary>Problem details with the stable error codes clients switch on.</summary>
 internal static class ApiProblems
 {
-    public static IResult RequestInvalid(IReadOnlyList<ValidationError> errors) =>
+    public static IResult RequestInvalid(
+        IReadOnlyList<ValidationError> errors, int status = StatusCodes.Status400BadRequest) =>
         Create(
-            StatusCodes.Status400BadRequest,
+            status,
             "request-invalid",
             "The request is invalid.",
             ("errors", ErrorLimit.Apply(errors)));
