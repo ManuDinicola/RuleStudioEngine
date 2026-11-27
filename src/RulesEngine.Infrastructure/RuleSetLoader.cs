@@ -23,11 +23,12 @@ internal sealed class RuleSetLoader(
         string[] files;
         try
         {
-            files = [.. Directory.EnumerateFiles(folder).Where(IsRuleSetFile).Order(StringComparer.Ordinal)];
+            files = RuleSetFiles.List(folder);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return Failed(new RuleSetFileError(folder, "", "the rule-set folder could not be read"));
+            return Failed(new RuleSetFileError(folder, "", "the rule-set folder could not be read"))
+                with { CouldNotRead = true };
         }
 
         // An empty folder is more likely an accident than a wish to remove every rule set.
@@ -41,24 +42,21 @@ internal sealed class RuleSetLoader(
         var errors = new List<RuleSetFileError>();
         var definedIn = new Dictionary<(string Id, int Version), string>();
 
+        var couldNotRead = false;
         foreach (var path in files)
         {
-            LoadFile(path, limits, ruleSets, errors, definedIn);
+            couldNotRead |= !LoadFile(path, limits, ruleSets, errors, definedIn);
         }
 
         return errors.Count == 0
             ? new RuleSetLoad(new RuleSetSnapshot(ruleSets), [])
-            : new RuleSetLoad(null, errors);
+            : new RuleSetLoad(null, errors, couldNotRead);
     }
-
-    // Names starting with a dot are hidden files, such as editor lock files.
-    private static bool IsRuleSetFile(string path) =>
-        string.Equals(Path.GetExtension(path), ".json", StringComparison.OrdinalIgnoreCase)
-        && !Path.GetFileName(path).StartsWith('.');
 
     private static RuleSetLoad Failed(RuleSetFileError error) => new(null, [error]);
 
-    private void LoadFile(
+    /// <summary>Returns false when the file could not be read.</summary>
+    private bool LoadFile(
         string path,
         ExpressionLimits limits,
         List<RuleSet> ruleSets,
@@ -75,7 +73,7 @@ internal sealed class RuleSetLoader(
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             errors.Add(new RuleSetFileError(file, "", "could not be read"));
-            return;
+            return false;
         }
 
         var problems = new List<ValidationError>();
@@ -101,11 +99,12 @@ internal sealed class RuleSetLoader(
         {
             errors.AddRange(problems.Select(
                 problem => new RuleSetFileError(file, problem.Location, problem.Message)));
-            return;
+            return true;
         }
 
         // With no problem reported, the document and its tree are complete.
         ruleSets.Add(new RuleSet(
             document!.Id!, document.Version!.Value, document.Description, document.Mode, root!));
+        return true;
     }
 }

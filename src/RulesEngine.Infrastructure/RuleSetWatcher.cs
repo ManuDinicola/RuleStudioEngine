@@ -10,11 +10,16 @@ namespace RulesEngine.Infrastructure;
 /// Reloads the rule sets when files change. An invalid folder leaves the current snapshot in place. Must be
 /// registered before <see cref="RuleSetStartupService"/>.
 /// </summary>
+/// <remarks>
+/// File notifications give a fast reaction. A periodic backup check covers what they miss or report late: a folder
+/// that was deleted and recreated, links swapped underneath the files (Kubernetes ConfigMaps) and slow polling.
+/// </remarks>
 internal sealed partial class RuleSetWatcher(
     RuleSetLocation location,
     IRuleSetLoader loader,
     RuleSetStore store,
     RuleSetMetrics metrics,
+    RuleSetWatcherSettings settings,
     ILogger<RuleSetWatcher> logger) : IHostedLifecycleService, IDisposable
 {
     private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(500);
@@ -26,13 +31,19 @@ internal sealed partial class RuleSetWatcher(
     private readonly CancellationTokenSource _stopping = new();
     private PhysicalFileProvider? _files;
     private IDisposable? _registration;
-    private Task _reloading = Task.CompletedTask;
+    private Task _watching = Task.CompletedTask;
+
+    // The files as they were when last loaded, so that one change is never loaded twice.
+    private volatile string _loadedFingerprint = "";
+    private bool _retryUnchanged;
 
     // Watching starts before the first load, so that a change made during that load is not missed.
     public Task StartingAsync(CancellationToken cancellationToken)
     {
         var folder = location.Folder;
-        if (Directory.Exists(folder))
+        _loadedFingerprint = RuleSetFiles.Fingerprint(folder);
+
+        if (settings.UseFileNotifications && Directory.Exists(folder))
         {
             var files = new PhysicalFileProvider(folder);
             _files = files;
@@ -50,7 +61,10 @@ internal sealed partial class RuleSetWatcher(
     // Reloading starts only after the first load, so the two never run at the same time.
     public Task StartedAsync(CancellationToken cancellationToken)
     {
-        _reloading = Task.Run(() => ReloadOnChangeAsync(_stopping.Token), CancellationToken.None);
+        var folder = location.Folder;
+        _watching = Task.WhenAll(
+            Task.Run(() => ReloadOnChangeAsync(folder, _stopping.Token), CancellationToken.None),
+            Task.Run(() => CheckPeriodicallyAsync(folder, _stopping.Token), CancellationToken.None));
         return Task.CompletedTask;
     }
 
@@ -60,7 +74,7 @@ internal sealed partial class RuleSetWatcher(
     {
         _registration?.Dispose();
         await _stopping.CancelAsync().ConfigureAwait(false);
-        await _reloading.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _watching.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -72,7 +86,34 @@ internal sealed partial class RuleSetWatcher(
         _stopping.Dispose();
     }
 
-    private async Task ReloadOnChangeAsync(CancellationToken ct)
+    private async Task CheckPeriodicallyAsync(string folder, CancellationToken ct)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(settings.BackupCheckInterval);
+            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+            {
+                try
+                {
+                    if (RuleSetFiles.Fingerprint(folder) != _loadedFingerprint)
+                    {
+                        _changes.Writer.TryWrite(true);
+                    }
+                }
+                catch (Exception exception)
+                {
+                    // One failed check must never end checking.
+                    LogCheckFailed(logger, exception);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The host is stopping.
+        }
+    }
+
+    private async Task ReloadOnChangeAsync(string folder, CancellationToken ct)
     {
         try
         {
@@ -84,7 +125,7 @@ internal sealed partial class RuleSetWatcher(
                     await Task.Delay(Debounce, ct).ConfigureAwait(false);
                 }
 
-                Reload();
+                Reload(folder);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -93,11 +134,24 @@ internal sealed partial class RuleSetWatcher(
         }
     }
 
-    private void Reload()
+    private void Reload(string folder)
     {
         try
         {
+            // Taken before loading: a change made during the load then shows up as a difference.
+            var fingerprint = RuleSetFiles.Fingerprint(folder);
+            if (fingerprint == _loadedFingerprint && !_retryUnchanged)
+            {
+                // A late notification for files that are already loaded.
+                return;
+            }
+
+            _loadedFingerprint = fingerprint;
             var load = loader.Load();
+
+            // A file that could not be read may be readable at the next notification without having changed.
+            _retryUnchanged = load.CouldNotRead;
+
             if (load.Snapshot is { } snapshot)
             {
                 store.Replace(snapshot);
@@ -114,6 +168,7 @@ internal sealed partial class RuleSetWatcher(
         catch (Exception exception)
         {
             // One failed reload must never end reloading.
+            _retryUnchanged = true;
             metrics.ReloadFailed();
             LogUnexpected(logger, exception);
         }
@@ -129,4 +184,7 @@ internal sealed partial class RuleSetWatcher(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Rule sets not reloaded; the previous ones stay active")]
     private static partial void LogUnexpected(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Checking the rule-set folder for changes failed")]
+    private static partial void LogCheckFailed(ILogger logger, Exception exception);
 }

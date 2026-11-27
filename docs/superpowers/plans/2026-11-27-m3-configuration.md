@@ -189,3 +189,9 @@
 - [ ] **Step 5:** Commit: `feat(infrastructure): add hot reload with last known good snapshot`
 
 After Task 5, summarise the changes and stop for review (§0).
+
+## Amendment after review: backup check (approved by the user)
+
+The spec's watcher (`PhysicalFileProvider`/`IChangeToken`) is kept. In addition, every 2 s the service compares the name, link target, size and write time of each rule-set file with what it last loaded. A difference goes through the same debounce and reload. This covers a deleted and recreated folder, Kubernetes ConfigMap link swaps and slow polling. A late notification for files already loaded is ignored, unless the last load could not read a file.
+
+The ConfigMap tests need symbolic links. They are skipped where the machine cannot create them.
