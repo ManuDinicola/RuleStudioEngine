@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using RulesEngine.Application;
+using RulesEngine.Domain;
 
 namespace RulesEngine.Infrastructure;
 
@@ -13,6 +14,8 @@ public static class RuleSetServiceCollectionExtensions
     {
         services.AddRuleSetOptions(configuration);
         services.TryAddSingleton<ExpressionValidator>();
+        services.TryAddSingleton<ExpressionEvaluator>();
+        services.TryAddSingleton<EvaluateDecision>();
         services.TryAddSingleton<IExpressionReader, JsonExpressionReader>();
         services.TryAddSingleton<RuleSetLocation>();
         services.TryAddSingleton<IRuleSetLoader, RuleSetLoader>();

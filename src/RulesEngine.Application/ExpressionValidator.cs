@@ -26,7 +26,10 @@ public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder
                 new ValidationError(root.Location, string.Create(
                     CultureInfo.InvariantCulture,
                     $"the expression has {nodeCount} nodes; the maximum is {limits.MaxNodes}")),
-            ]);
+            ])
+            {
+                IsOverNodeLimit = true,
+            };
         }
 
         var run = new Run(limits, []);

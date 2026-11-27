@@ -83,6 +83,12 @@ internal sealed class RuleSetLoader(
         if (document?.Expression is { } expression)
         {
             var validation = validator.Validate(expression, limits);
+            if (validation.IsOverNodeLimit)
+            {
+                problems.RemoveAll(
+                    problem => problem.Location.StartsWith("expression", StringComparison.Ordinal));
+            }
+
             problems.AddRange(validation.Errors);
             root = validation.Root;
         }
