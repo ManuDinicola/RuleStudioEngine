@@ -1,0 +1,103 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Options;
+using RulesEngine.Application;
+using RulesEngine.Domain;
+using RulesEngine.Infrastructure;
+
+namespace RulesEngine.Api;
+
+/// <summary><c>POST /evaluations</c>.</summary>
+internal static class EvaluationEndpoints
+{
+    private const string LogCategory = "RulesEngine.Api.Evaluations";
+
+    public static void MapEvaluations(this IEndpointRouteBuilder api) => api.MapPost("/evaluations", EvaluateAsync);
+
+    private static async Task<IResult> EvaluateAsync(
+        HttpRequest http,
+        EvaluateDecision useCase,
+        IOptions<RulesEngineOptions> options,
+        RuleErrorMetrics metrics,
+        ILoggerFactory loggers,
+        CancellationToken ct)
+    {
+        var settings = options.Value;
+
+        var body = await RequestBody.ReadObjectAsync(http, settings.MaxRequestBodyBytes, ct).ConfigureAwait(false);
+        if (body.Problem is { } problem)
+        {
+            return problem;
+        }
+
+        var parsed = EvaluationRequestParser.Parse(body.Json);
+        if (parsed.Request is not { } request)
+        {
+            return ApiProblems.RequestInvalid(parsed.Errors);
+        }
+
+        if (request.Expression is not null && !settings.AllowInlineExpressions)
+        {
+            return ApiProblems.InlineDisabled();
+        }
+
+        var logger = loggers.CreateLogger(LogCategory);
+        var evaluationId = Guid.CreateVersion7();
+        Activity.Current?.SetTag("rules.evaluation.id", evaluationId);
+        var started = Stopwatch.GetTimestamp();
+
+        EvaluationOutcome outcome;
+        try
+        {
+            outcome = await useCase
+                .ExecuteAsync(request, new ExpressionLimits(settings.MaxDepth, settings.MaxNodes), ct)
+                .ConfigureAwait(false);
+        }
+        catch (RuleFailedException failure)
+        {
+            metrics.RuleFailed(failure.RuleId);
+            EvaluationLog.RuleFailed(
+                logger,
+                failure.RuleId,
+                failure.Path,
+                evaluationId,
+                SafeExceptionText.Describe(failure.InnerException!));
+            return ApiProblems.RuleFailed(failure.RuleId, failure.Path, evaluationId);
+        }
+
+        var durationMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+
+        switch (outcome)
+        {
+            case DecisionMade made:
+                EvaluationLog.Decided(
+                    logger,
+                    evaluationId,
+                    made.RuleSetId ?? "(inline)",
+                    made.RuleSetVersion,
+                    made.Decision,
+                    durationMs);
+                return Results.Ok(new EvaluationResponse(
+                    made.Decision,
+                    made.RuleSetId,
+                    made.RuleSetVersion,
+                    evaluationId,
+                    durationMs,
+                    parsed.IncludeTrace ? [.. made.Trace.Select(ToResponse)] : null));
+
+            case RuleSetNotFound:
+                return ApiProblems.RuleSetNotFound();
+
+            case ExpressionInvalid invalid:
+                return ApiProblems.ExpressionInvalid(invalid.Errors);
+
+            case ContextInvalid invalid:
+                return ApiProblems.ContextInvalid(invalid.Errors);
+
+            default:
+                throw new InvalidOperationException($"Unknown outcome '{outcome.GetType().Name}'.");
+        }
+    }
+
+    private static TraceEntryResponse ToResponse(TraceEntry entry) =>
+        new(entry.Path, entry.Node, entry.Result.ToString(), entry.Reason);
+}

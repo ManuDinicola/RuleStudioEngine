@@ -1,0 +1,50 @@
+namespace RulesEngine.Api;
+
+/// <summary>Problem details with the stable error codes clients switch on.</summary>
+internal static class ApiProblems
+{
+    public static IResult RequestInvalid(IEnumerable<object> errors) =>
+        Create(StatusCodes.Status400BadRequest, "request-invalid", "The request is invalid.", ("errors", errors));
+
+    public static IResult InlineDisabled() =>
+        Create(StatusCodes.Status400BadRequest, "inline-disabled", "Inline expressions are disabled.");
+
+    public static IResult ContextInvalid(IEnumerable<object> errors) =>
+        Create(StatusCodes.Status400BadRequest, "context-invalid", "The context is invalid.", ("errors", errors));
+
+    public static IResult RuleSetNotFound() =>
+        Create(StatusCodes.Status404NotFound, "ruleset-not-found", "The rule set or version does not exist.");
+
+    public static IResult PayloadTooLarge() =>
+        Create(StatusCodes.Status413PayloadTooLarge, "payload-too-large", "The request body is too large.");
+
+    public static IResult UnsupportedMediaType() =>
+        Create(StatusCodes.Status415UnsupportedMediaType, "unsupported-media-type", "The body must be JSON.");
+
+    public static IResult ExpressionInvalid(IEnumerable<object> errors) =>
+        Create(
+            StatusCodes.Status422UnprocessableEntity,
+            "expression-invalid",
+            "The expression is invalid.",
+            ("errors", errors));
+
+    public static IResult RuleFailed(string ruleId, string path, Guid evaluationId) =>
+        Create(
+            StatusCodes.Status500InternalServerError,
+            "rule-failed",
+            "A rule failed. No decision was made.",
+            ("ruleId", ruleId),
+            ("path", path),
+            ("evaluationId", evaluationId));
+
+    public static IResult InternalError() =>
+        Create(StatusCodes.Status500InternalServerError, "internal-error", "An unexpected error occurred.");
+
+    private static IResult Create(
+        int status, string type, string title, params (string Name, object Value)[] extensions) =>
+        Results.Problem(
+            statusCode: status,
+            type: type,
+            title: title,
+            extensions: extensions.ToDictionary(item => item.Name, item => (object?)item.Value));
+}
