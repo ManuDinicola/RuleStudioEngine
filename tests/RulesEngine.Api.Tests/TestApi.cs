@@ -38,6 +38,13 @@ internal sealed class TestApi : WebApplicationFactory<Program>
         }
     }
 
+    /// <summary>Sets a setting outside the <c>RulesEngine</c> section.</summary>
+    public TestApi WithHostSetting(string key, string value)
+    {
+        _settings[key] = value;
+        return this;
+    }
+
     public TestApi With(string setting, string value)
     {
         _settings[$"RulesEngine:{setting}"] = value;

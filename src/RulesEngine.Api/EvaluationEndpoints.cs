@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Extensions.Options;
 using RulesEngine.Application;
 using RulesEngine.Domain;
@@ -10,6 +11,9 @@ namespace RulesEngine.Api;
 internal static class EvaluationEndpoints
 {
     private const string LogCategory = "RulesEngine.Api.Evaluations";
+
+    // Stands for the rule set of an inline expression in logs and metric tags.
+    private const string Inline = "(inline)";
 
     public static void MapEvaluations(this IEndpointRouteBuilder api) =>
         api.MapPost("/evaluations", EvaluateAsync)
@@ -26,7 +30,7 @@ internal static class EvaluationEndpoints
         HttpRequest http,
         EvaluateDecision useCase,
         IOptions<RulesEngineOptions> options,
-        RuleErrorMetrics metrics,
+        EvaluationMetrics metrics,
         ILoggerFactory loggers,
         CancellationToken ct)
     {
@@ -78,10 +82,15 @@ internal static class EvaluationEndpoints
         switch (outcome)
         {
             case DecisionMade made:
+                metrics.Decided(
+                    made.RuleSetId ?? Inline,
+                    made.RuleSetVersion?.ToString(CultureInfo.InvariantCulture) ?? Inline,
+                    made.Decision,
+                    durationMs);
                 EvaluationLog.Decided(
                     logger,
                     evaluationId,
-                    made.RuleSetId ?? "(inline)",
+                    made.RuleSetId ?? Inline,
                     made.RuleSetVersion,
                     made.Decision,
                     durationMs);

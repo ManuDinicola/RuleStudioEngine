@@ -20,10 +20,13 @@ public sealed class PrivacyTests
         }
         """;
 
-    [Fact]
-    public async Task Default_level_logs_and_error_responses_hold_no_personal_data()
+    [Theory]
+    [InlineData("Warning")]
+    [InlineData("Information")]
+    public async Task Default_level_logs_and_error_responses_hold_no_personal_data(string frameworkLevel)
     {
-        using var api = new TestApi { CaptureDefaultLevels = true };
+        using var api = new TestApi { CaptureDefaultLevels = true }
+            .WithHostSetting("Logging:LogLevel:Microsoft.AspNetCore", frameworkLevel);
         var options = """, "options": { "evaluationMode": "Full", "includeTrace": true } }""";
 
         // A decision whose trace carries reasons that quote the context.

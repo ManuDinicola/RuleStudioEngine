@@ -11,7 +11,16 @@ builder.Services.AddRules(typeof(MinimumAgeRule).Assembly);
 builder.Services.AddRuleSets(builder.Configuration);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<UnexpectedErrorHandler>();
-builder.Services.AddSingleton<RuleErrorMetrics>();
+builder.Services.AddSingleton<EvaluationMetrics>();
+builder.Services.AddTelemetry(builder.Configuration);
+
+// Structured logs. Scopes carry the trace and span ids that link a log line to its trace.
+builder.Logging.AddJsonConsole(options =>
+{
+    options.IncludeScopes = true;
+    options.UseUtcTimestamp = true;
+    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+});
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks().AddCheck<RuleSetHealthCheck>("rule-sets", tags: ["ready"]);
 builder.Services.ConfigureHttpJsonOptions(
