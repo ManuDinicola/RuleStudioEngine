@@ -56,7 +56,10 @@ public sealed class DependencyTests
 
     private static void AssertNoDependency(string assemblyName, params string[] forbidden)
     {
+        // Collecting coverage injects a tracker type, which uses System.IO, into the assembly under test.
         var result = Types.InAssembly(Assembly.Load(assemblyName))
+            .That()
+            .DoNotResideInNamespace("Coverlet")
             .ShouldNot()
             .HaveDependencyOnAny(forbidden)
             .GetResult();
