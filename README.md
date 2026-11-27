@@ -148,7 +148,9 @@ members are left out.
 A nullable field has `null` in its type, such as `["integer", "null"]`, and a nullable enum also lists `null` in
 `enum`. A field that is not in `required` may be left out of a context. A recursive type repeats through `$ref`.
 
-In a context, an enum is its name as a string (any case); numbers are rejected.
+In a context, an enum is its name as a string (any case); numbers are rejected, and so are combined names such as
+`"Red,Green"` unless the enum has `[Flags]`. An enum type with its own `[JsonConverter]` is read and described by that
+converter instead.
 
 ## Rule sets
 

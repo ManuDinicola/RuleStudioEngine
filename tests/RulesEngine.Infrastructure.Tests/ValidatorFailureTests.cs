@@ -14,7 +14,8 @@ public sealed class ValidatorFailureTests
     public void A_validator_that_throws_is_a_binding_error(Type type, string json, string expected)
     {
         var binding = new JsonParameterBinder().Bind(
-            new RuleDescriptor("fake", "fake", typeof(object), typeof(object), type, (_, _, _) => default, "fake", false, "fake"),
+            new RuleDescriptor(
+                "fake", "fake", typeof(object), typeof(object), type, (_, _, _) => default, "fake", false, "fake"),
             JsonElement.Parse(json));
 
         Assert.Null(binding.Value);

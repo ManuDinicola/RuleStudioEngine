@@ -122,7 +122,8 @@ public sealed class TypeShapeTests
 
     private static ParameterBinding BindParameters(Type type, string json) =>
         new JsonParameterBinder().Bind(
-            new RuleDescriptor("fake", "fake", typeof(object), typeof(object), type, (_, _, _) => default, "fake", false, "fake"),
+            new RuleDescriptor(
+                "fake", "fake", typeof(object), typeof(object), type, (_, _, _) => default, "fake", false, "fake"),
             JsonElement.Parse(json));
 
     private enum Color

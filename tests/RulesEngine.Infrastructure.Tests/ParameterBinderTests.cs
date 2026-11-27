@@ -105,7 +105,9 @@ public sealed class ParameterBinderTests
     }
 
     private static RuleDescriptor Descriptor(Type parametersType) =>
-        new("fake", "fake", typeof(object), typeof(object), parametersType, (_, _, _) => default, "fake", false, "fake");
+        new(
+            "fake", "fake", typeof(object), typeof(object), parametersType, (_, _, _) => default,
+            "fake", false, "fake");
 
     private sealed record TwoLimits
     {

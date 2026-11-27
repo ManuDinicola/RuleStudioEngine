@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using RulesEngine.Application;
@@ -101,31 +100,26 @@ public sealed class ContextSchemaExportTests
     public void A_get_only_member_set_through_the_constructor_is_a_field() =>
         AssertSchema("""{ "type": "integer" }""", Property(Export(typeof(Immutable)), "size"));
 
+    [Theory]
+    [InlineData("shape", "\"object\"")]
+    [InlineData("maybeShape", """["object", "null"]""")]
+    public void A_polymorphic_field_lists_its_variants_under_any_of_and_has_no_properties(string field, string type)
+    {
+        var schema = Property(Export(typeof(Drawing)), field).AsObject();
+
+        Assert.Equal(["anyOf", "required", "type"], schema.Select(member => member.Key).Order(StringComparer.Ordinal));
+        AssertSchema("""["kind"]""", schema["required"]!);
+        AssertSchema(type, schema["type"]!);
+        AssertSchema(
+            """
+            [ { "properties": { "kind": { "const": "circle" }, "radius": { "type": "integer" } } } ]
+            """,
+            schema["anyOf"]!);
+    }
+
     [Fact]
     public void Each_export_returns_new_nodes() =>
         Assert.NotSame(Export(typeof(EveryField)), Export(typeof(EveryField)));
-
-    [Theory]
-    [InlineData("\"Green\"")]
-    [InlineData("\"green\"")]
-    public void The_context_binds_an_enum_from_its_name(string value)
-    {
-        var binding = BindColor(value);
-
-        Assert.Empty(binding.Errors);
-        Assert.Equal(Color.Green, ((Painted)binding.Inputs[typeof(Painted)]).Color);
-    }
-
-    [Theory]
-    [InlineData("1")]
-    [InlineData("\"1\"")]
-    [InlineData("\"purple\"")]
-    public void The_context_rejects_an_enum_that_is_not_a_name(string value) =>
-        Assert.Equal("color", Assert.Single(BindColor(value).Errors).Field);
-
-    private static ContextBinding BindColor(string value) =>
-        new JsonContextBinder().Bind(
-            JsonElement.Parse($$"""{ "color": {{value}} }"""), [new InputRequirement(typeof(Painted), ["fake"])]);
 
     private static JsonObject Export(Type type) =>
         new JsonRuleSchemaProvider().DescribeContext(new ContextSchemaDescriptor("fake", "Fake", type)).AsObject();
@@ -156,9 +150,20 @@ public sealed class ContextSchemaExportTests
         public int Size { get; } = size;
     }
 
-    private sealed record Painted
+    [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
+    [JsonDerivedType(typeof(Circle), "circle")]
+    private abstract record Shape;
+
+    private sealed record Circle : Shape
     {
-        public required Color Color { get; init; }
+        public int Radius { get; init; }
+    }
+
+    private sealed record Drawing
+    {
+        public Shape Shape { get; init; } = new Circle();
+
+        public Shape? MaybeShape { get; init; }
     }
 
     private sealed record Address

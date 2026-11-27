@@ -9,7 +9,7 @@ internal static class RulesJson
 {
     /// <summary>For the request context: unknown fields are ignored and enums are written as their names.</summary>
     public static JsonSerializerOptions Context { get; } =
-        Create(JsonUnmappedMemberHandling.Skip, new JsonStringEnumConverter(null, allowIntegerValues: false));
+        Create(JsonUnmappedMemberHandling.Skip, new EnumNameConverterFactory());
 
     /// <summary>For rule parameters: an unknown field is an error, so that a typo fails at load.</summary>
     public static JsonSerializerOptions Parameters { get; } = Create(JsonUnmappedMemberHandling.Disallow);
