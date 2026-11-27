@@ -11,4 +11,10 @@ public sealed class RuleAttribute(string id, string description) : Attribute
 
     /// <summary>What the rule checks.</summary>
     public string Description { get; } = description;
+
+    /// <summary>Name shown to people. The id is shown when it is not set or blank.</summary>
+    public string? DisplayName { get; set; }
+
+    /// <summary>Whether the rule should no longer be used in new rule sets. It still runs.</summary>
+    public bool Deprecated { get; set; }
 }

@@ -1,17 +1,20 @@
 using System.Reflection;
+using RulesEngine.Application;
 using RulesEngine.Domain;
 
 namespace RulesEngine.Infrastructure;
 
-/// <summary>Finds rule classes and reports every invalid one.</summary>
+/// <summary>Finds rule classes and context schemas, and reports every invalid one.</summary>
 internal static class RuleScanner
 {
-    public static IReadOnlyList<ScannedRule> Scan(IEnumerable<Type> candidateTypes)
+    public static (IReadOnlyList<ScannedRule> Rules, IReadOnlyList<ContextSchemaDescriptor> ContextSchemas) Scan(
+        IEnumerable<Type> candidateTypes)
     {
+        Type[] candidates = [.. candidateTypes];
         var rules = new List<ScannedRule>();
         var errors = new List<string>();
 
-        foreach (var type in candidateTypes.Where(type => type.IsClass).Distinct())
+        foreach (var type in candidates.Where(type => type.IsClass).Distinct())
         {
             var attribute = type.GetCustomAttribute<RuleAttribute>(inherit: false);
             Type[] contracts = [.. type.GetInterfaces().Where(IsRuleContract)];
@@ -22,7 +25,9 @@ internal static class RuleScanner
                 continue;
             }
 
-            var problem = FindProblem(type, attribute, contracts) ?? FindBindingProblem(contracts[0]);
+            var problem = FindProblem(type, attribute, contracts)
+                ?? FindBindingProblem(contracts[0])
+                ?? FindContextSchemaProblem(contracts[0]);
             if (problem is null)
             {
                 rules.Add(new ScannedRule(type, attribute!, contracts[0]));
@@ -39,7 +44,10 @@ internal static class RuleScanner
             .Select(group => $"Rule id '{group.Key}' is used by more than one class: "
                 + string.Join(", ", group.Select(rule => rule.RuleType.FullName))));
 
-        return errors.Count == 0 ? rules : throw new RuleRegistrationException(errors);
+        // The input type of a rule is a context schema even when it is not among the candidates.
+        var contextSchemas = ContextSchemaScanner.Scan(candidates.Concat(rules.Select(rule => rule.InputType)), errors);
+
+        return errors.Count == 0 ? (rules, contextSchemas) : throw new RuleRegistrationException(errors);
     }
 
     private static string? FindProblem(Type type, RuleAttribute? attribute, Type[] contracts) =>
@@ -66,6 +74,14 @@ internal static class RuleScanner
             && JsonContract.FindProblem(types[1], RulesJson.Parameters) is { } parameterProblem
                 ? $"has a parameter type JSON cannot bind: {parameterProblem}"
                 : null;
+    }
+
+    private static string? FindContextSchemaProblem(Type contract)
+    {
+        var inputType = contract.GetGenericArguments()[0];
+        return inputType.IsDefined(typeof(ContextSchemaAttribute), inherit: false)
+            ? null
+            : $"reads {inputType.FullName}, which has no [ContextSchema] attribute.";
     }
 
     private static bool IsRuleContract(Type type) =>

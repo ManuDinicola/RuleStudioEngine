@@ -60,7 +60,7 @@ using RulesEngine.Domain;
 
 namespace RulesEngine.Rules;
 
-[Rule("loan.maximum-amount", "Amount is at most the configured maximum")]
+[Rule("loan.maximum-amount", "Amount is at most the configured maximum", DisplayName = "Maximum amount")]
 public sealed class MaximumAmountRule : IRule<LoanApplication, MaximumAmountParameters>
 {
     public ValueTask<RuleOutcome> EvaluateAsync(
@@ -75,7 +75,12 @@ public sealed class MaximumAmountRule : IRule<LoanApplication, MaximumAmountPara
 
 A rule without parameters uses `NoParameters`. Rules are singletons: keep them stateless, never use `DateTime.Now`,
 `Random` or static mutable state (inject a `TimeProvider` if you need the date), and do no I/O. An input or parameter
-type that JSON cannot bind stops the service at startup.
+type that JSON cannot bind stops the service at startup. `DisplayName` is optional (the id is shown without it), and
+`Deprecated = true` marks a rule that new rule sets should no longer use; it still runs.
+
+The input record of a rule needs a context schema: `[ContextSchema("loan-application", "Loan application")]`, as on
+`LoanApplication`. A rule whose input type has none, two types with the same schema id, or a blank id or name stop the
+service at startup. See [Context schemas](#context-schemas).
 
 **2. Its tests**, `tests/RulesEngine.Rules.Tests/MaximumAmountRuleTests.cs`: satisfied, not satisfied and the
 boundary. `Applications.With()` builds an application with an amount of 25000.
@@ -120,6 +125,30 @@ public sealed class MaximumAmountRuleTests
 
 Run `dotnet test`. A new version of an existing rule set becomes the default for callers that name no version, so
 check the callers and the tests of that rule set before adding one.
+
+## Context schemas
+
+`GET /api/v1/context-schemas` returns `[{ "id", "name", "jsonSchema" }]`, sorted by id. It lists every record with
+`[ContextSchema]` in the rules assembly. `jsonSchema` describes the fields a context can set; computed and ignored
+members are left out.
+
+| C# type | JSON schema |
+|---|---|
+| `string` | `"type": "string"` |
+| `bool` | `"type": "boolean"` |
+| integer types | `"type": "integer"` |
+| `decimal`, `double`, `float` | `"type": "number"` |
+| `DateOnly` | `"type": "string", "format": "date"` |
+| `DateTimeOffset`, `DateTime` | `"type": "string", "format": "date-time"` |
+| enum | `"type": "string"` with `enum` (the member names) |
+| record | `"type": "object"` with `properties` and, when some are required, `required` |
+| list | `"type": "array"` with `items` |
+| dictionary | `"type": "object"` with `additionalProperties` |
+
+A nullable field has `null` in its type, such as `["integer", "null"]`, and a nullable enum also lists `null` in
+`enum`. A field that is not in `required` may be left out of a context. A recursive type repeats through `$ref`.
+
+In a context, an enum is its name as a string (any case); numbers are rejected.
 
 ## Rule sets
 
@@ -168,7 +197,8 @@ The OpenAPI document is at `/openapi/v1.json`.
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/api/v1/evaluations` | Evaluate a context against a rule set or an inline expression |
-| GET | `/api/v1/rules` | Registered rules with input and parameter JSON schemas |
+| GET | `/api/v1/context-schemas` | Context schemas: `id`, `name`, `jsonSchema` |
+| GET | `/api/v1/rules` | Registered rules: `id`, `displayName`, `description`, `contextSchema`, `parameterSchema`, `deprecated` |
 | GET | `/api/v1/rulesets` | Loaded rule sets and versions |
 | GET | `/api/v1/rulesets/{id}?version=` | One definition, as written |
 | POST | `/api/v1/rulesets/validate` | `200` with `valid` and `errors` |
@@ -280,10 +310,10 @@ plan to High performance while it runs.
 
 | Project | Holds |
 |---|---|
-| `RulesEngine.Domain` | Expression tree, evaluator, rule contract. References nothing. |
+| `RulesEngine.Domain` | Expression tree, evaluator, rule contract and attributes. References nothing. |
 | `RulesEngine.Application` | Use case, ports, expression validation |
 | `RulesEngine.Rules` | The rules and their records. References only Domain. |
-| `RulesEngine.Infrastructure` | JSON reading and binding, rule registry, rule-set loading and reload |
+| `RulesEngine.Infrastructure` | JSON reading, binding and schemas, rule and context schema registries, rule-set loading and reload |
 | `RulesEngine.Api` | Endpoints, errors, health, telemetry, composition |
 
 Architecture tests enforce the references and that rules use no network or database library.

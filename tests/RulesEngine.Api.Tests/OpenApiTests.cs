@@ -16,6 +16,7 @@ public sealed class OpenApiTests
         var paths = response.Json.GetProperty("paths");
         Assert.Equal(
             [
+                "/api/v1/context-schemas",
                 "/api/v1/evaluations",
                 "/api/v1/rules",
                 "/api/v1/rulesets",

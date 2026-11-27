@@ -36,7 +36,10 @@ internal sealed class RuleRegistry : IRuleRegistry
             rule.RuleType,
             rule.InputType,
             rule.ParametersType,
-            Compile(rule, instance));
+            Compile(rule, instance),
+            string.IsNullOrWhiteSpace(rule.Attribute.DisplayName) ? rule.Attribute.Id : rule.Attribute.DisplayName,
+            rule.Attribute.Deprecated,
+            rule.ContextSchemaId);
 
     private static RuleInvocation Compile(ScannedRule rule, object instance)
     {

@@ -7,13 +7,15 @@ namespace RulesEngine.Infrastructure;
 /// <summary>JSON settings for binding rule inputs and parameters.</summary>
 internal static class RulesJson
 {
-    /// <summary>For the request context: unknown fields are ignored.</summary>
-    public static JsonSerializerOptions Context { get; } = Create(JsonUnmappedMemberHandling.Skip);
+    /// <summary>For the request context: unknown fields are ignored and enums are written as their names.</summary>
+    public static JsonSerializerOptions Context { get; } =
+        Create(JsonUnmappedMemberHandling.Skip, new JsonStringEnumConverter(null, allowIntegerValues: false));
 
     /// <summary>For rule parameters: an unknown field is an error, so that a typo fails at load.</summary>
     public static JsonSerializerOptions Parameters { get; } = Create(JsonUnmappedMemberHandling.Disallow);
 
-    private static JsonSerializerOptions Create(JsonUnmappedMemberHandling unmappedMembers)
+    private static JsonSerializerOptions Create(
+        JsonUnmappedMemberHandling unmappedMembers, params JsonConverter[] converters)
     {
         var options = new JsonSerializerOptions
         {
@@ -26,6 +28,11 @@ internal static class RulesJson
             AllowOutOfOrderMetadataProperties = true,
             TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
         };
+        foreach (var converter in converters)
+        {
+            options.Converters.Add(converter);
+        }
+
         options.MakeReadOnly();
         return options;
     }

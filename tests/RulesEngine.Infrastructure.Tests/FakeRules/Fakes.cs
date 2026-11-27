@@ -2,6 +2,7 @@ using RulesEngine.Domain;
 
 namespace RulesEngine.Infrastructure.Tests.FakeRules;
 
+[ContextSchema("fake-input", "Fake input")]
 internal sealed record FakeInput
 {
     public required int Value { get; init; }
@@ -83,4 +84,18 @@ internal abstract class AbstractBaseWithoutAttribute : IRule<FakeInput, NoParame
 {
     public abstract ValueTask<RuleOutcome> EvaluateAsync(
         FakeInput input, NoParameters parameters, CancellationToken ct);
+}
+
+[Rule("fake.named", "Has a display name", DisplayName = "A friendly name", Deprecated = true)]
+internal sealed class NamedRule : IRule<FakeInput, NoParameters>
+{
+    public ValueTask<RuleOutcome> EvaluateAsync(FakeInput input, NoParameters parameters, CancellationToken ct) =>
+        ValueTask.FromResult(RuleOutcome.Satisfied());
+}
+
+[Rule("fake.blank-name", "Has a blank display name", DisplayName = " ")]
+internal sealed class BlankNameRule : IRule<FakeInput, NoParameters>
+{
+    public ValueTask<RuleOutcome> EvaluateAsync(FakeInput input, NoParameters parameters, CancellationToken ct) =>
+        ValueTask.FromResult(RuleOutcome.Satisfied());
 }
