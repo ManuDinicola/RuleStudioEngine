@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../RulesEngine.Application/RulesEngine.Application.csproj" />
+    <ProjectReference Include="../RulesEngine.Infrastructure/RulesEngine.Infrastructure.csproj" />
+    <ProjectReference Include="../RulesEngine.Rules/RulesEngine.Rules.csproj" />
+  </ItemGroup>
+</Project>

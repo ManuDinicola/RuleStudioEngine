@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../RulesEngine.Application/RulesEngine.Application.csproj" />
+    <ProjectReference Include="../RulesEngine.Domain/RulesEngine.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RulesEngine.Api/RulesEngine.Api.csproj" />
+    <Project Path="src/RulesEngine.Application/RulesEngine.Application.csproj" />
+    <Project Path="src/RulesEngine.Domain/RulesEngine.Domain.csproj" />
+    <Project Path="src/RulesEngine.Infrastructure/RulesEngine.Infrastructure.csproj" />
+    <Project Path="src/RulesEngine.Rules/RulesEngine.Rules.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RulesEngine.Api.Tests/RulesEngine.Api.Tests.csproj" />
+    <Project Path="tests/RulesEngine.ArchitectureTests/RulesEngine.ArchitectureTests.csproj" />
+    <Project Path="tests/RulesEngine.Domain.Tests/RulesEngine.Domain.Tests.csproj" />
+    <Project Path="tests/RulesEngine.Rules.Tests/RulesEngine.Rules.Tests.csproj" />
+  </Folder>
+</Solution>
