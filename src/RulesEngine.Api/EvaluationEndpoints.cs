@@ -85,13 +85,15 @@ internal static class EvaluationEndpoints
                     made.RuleSetVersion,
                     made.Decision,
                     durationMs);
-                return Results.Ok(new EvaluationResponse(
-                    made.Decision,
-                    made.RuleSetId,
-                    made.RuleSetVersion,
-                    evaluationId,
-                    durationMs,
-                    parsed.IncludeTrace ? [.. made.Trace.Select(ToResponse)] : null));
+                return Results.Ok(new EvaluationResponse
+                {
+                    Decision = made.Decision,
+                    RuleSetId = made.RuleSetId,
+                    RuleSetVersion = made.RuleSetVersion,
+                    EvaluationId = evaluationId,
+                    DurationMs = durationMs,
+                    Trace = parsed.IncludeTrace ? [.. made.Trace.Select(ToResponse)] : null,
+                });
 
             case RuleSetNotFound:
                 return ApiProblems.RuleSetNotFound();
@@ -108,5 +110,11 @@ internal static class EvaluationEndpoints
     }
 
     private static TraceEntryResponse ToResponse(TraceEntry entry) =>
-        new(entry.Path, entry.Node, entry.Result.ToString(), entry.Reason);
+        new()
+        {
+            Path = entry.Path,
+            Node = entry.Node,
+            Result = entry.Result.ToString(),
+            Reason = entry.Reason,
+        };
 }

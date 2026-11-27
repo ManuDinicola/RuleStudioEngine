@@ -3,11 +3,24 @@ using Microsoft.OpenApi;
 namespace RulesEngine.Api;
 
 /// <summary>
-/// Describes a request body in the OpenAPI document only. Declaring it with <c>Accepts</c> would also make routing
-/// reject other content types before the size check, without problem details.
+/// Describes in the OpenAPI document what is read by hand. Declaring a body with <c>Accepts</c> would also make
+/// routing reject other content types before the size check, without problem details.
 /// </summary>
 internal static class RequestBodyDocumentation
 {
+    public static RouteHandlerBuilder DocumentsIntegerQuery(this RouteHandlerBuilder endpoint, string name) =>
+        endpoint.AddOpenApiOperationTransformer((operation, _, _) =>
+        {
+            var parameter = operation.Parameters!.OfType<OpenApiParameter>().Single(item => item.Name == name);
+            parameter.Schema = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Integer,
+                Format = "int32",
+                Minimum = "1",
+            };
+            return Task.CompletedTask;
+        });
+
     public static RouteHandlerBuilder DocumentsBody<T>(this RouteHandlerBuilder endpoint) =>
         endpoint.AddOpenApiOperationTransformer(async (operation, context, ct) =>
         {

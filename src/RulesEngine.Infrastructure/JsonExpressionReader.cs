@@ -19,8 +19,18 @@ public sealed class JsonExpressionReader : IExpressionReader
         ArgumentNullException.ThrowIfNull(location);
 
         var errors = new List<ValidationError>();
-        var root = ReadNode(expression, location, errors);
-        return new ExpressionRead(root, errors);
+        try
+        {
+            var root = ReadNode(expression, location, errors);
+            return new ExpressionRead(root, errors);
+        }
+        catch (InvalidOperationException)
+        {
+            // Raised when a string is decoded, for example an unpaired surrogate escape.
+            return new ExpressionRead(
+                new UnreadableDefinition(location, null),
+                [new ValidationError(location, "contains a string that cannot be read")]);
+        }
     }
 
     // Recursion is bounded by the depth limit of the parser that produced the element.

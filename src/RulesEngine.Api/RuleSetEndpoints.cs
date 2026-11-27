@@ -15,6 +15,7 @@ internal static class RuleSetEndpoints
         api.MapGet("/rulesets", List).Produces<RuleSetSummaryResponse[]>();
 
         api.MapGet("/rulesets/{id}", Get)
+            .DocumentsIntegerQuery("version")
             .Produces<RuleSetDefinitionDocument>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -74,6 +75,6 @@ internal static class RuleSetEndpoints
         }
 
         var errors = validator.Validate(body.Json, new ExpressionLimits(settings.MaxDepth, settings.MaxNodes));
-        return Results.Ok(new ValidationResponse(errors.Count == 0, errors));
+        return Results.Ok(new ValidationResponse(errors.Count == 0, ErrorLimit.Apply(errors)));
     }
 }

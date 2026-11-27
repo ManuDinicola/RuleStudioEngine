@@ -3,5 +3,15 @@ using System.Text.Json;
 namespace RulesEngine.Api;
 
 /// <summary>The shape of a rule-set definition, for the OpenAPI document.</summary>
-internal sealed record RuleSetDefinitionDocument(
-    string Id, int Version, string? Description, string? EvaluationMode, JsonElement Expression);
+internal sealed record RuleSetDefinitionDocument
+{
+    public required string Id { get; init; }
+
+    public required int Version { get; init; }
+
+    public string? Description { get; init; }
+
+    public string? EvaluationMode { get; init; }
+
+    public required JsonElement Expression { get; init; }
+}

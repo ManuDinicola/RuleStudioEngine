@@ -1,16 +1,26 @@
+using RulesEngine.Application;
+
 namespace RulesEngine.Api;
 
 /// <summary>Problem details with the stable error codes clients switch on.</summary>
 internal static class ApiProblems
 {
-    public static IResult RequestInvalid(IEnumerable<object> errors) =>
-        Create(StatusCodes.Status400BadRequest, "request-invalid", "The request is invalid.", ("errors", errors));
+    public static IResult RequestInvalid(IReadOnlyList<ValidationError> errors) =>
+        Create(
+            StatusCodes.Status400BadRequest,
+            "request-invalid",
+            "The request is invalid.",
+            ("errors", ErrorLimit.Apply(errors)));
 
     public static IResult InlineDisabled() =>
         Create(StatusCodes.Status400BadRequest, "inline-disabled", "Inline expressions are disabled.");
 
-    public static IResult ContextInvalid(IEnumerable<object> errors) =>
-        Create(StatusCodes.Status400BadRequest, "context-invalid", "The context is invalid.", ("errors", errors));
+    public static IResult ContextInvalid(IReadOnlyList<ContextError> errors) =>
+        Create(
+            StatusCodes.Status400BadRequest,
+            "context-invalid",
+            "The context is invalid.",
+            ("errors", ErrorLimit.Apply(errors)));
 
     public static IResult RuleSetNotFound() =>
         Create(StatusCodes.Status404NotFound, "ruleset-not-found", "The rule set or version does not exist.");
@@ -21,12 +31,12 @@ internal static class ApiProblems
     public static IResult UnsupportedMediaType() =>
         Create(StatusCodes.Status415UnsupportedMediaType, "unsupported-media-type", "The body must be JSON.");
 
-    public static IResult ExpressionInvalid(IEnumerable<object> errors) =>
+    public static IResult ExpressionInvalid(IReadOnlyList<ValidationError> errors) =>
         Create(
             StatusCodes.Status422UnprocessableEntity,
             "expression-invalid",
             "The expression is invalid.",
-            ("errors", errors));
+            ("errors", ErrorLimit.Apply(errors)));
 
     public static IResult RuleFailed(string ruleId, string path, Guid evaluationId) =>
         Create(

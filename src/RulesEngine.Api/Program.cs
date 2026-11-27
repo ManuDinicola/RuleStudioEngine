@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using RulesEngine.Api;
 using RulesEngine.Application;
 using RulesEngine.Infrastructure;
@@ -11,6 +12,8 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<UnexpectedErrorHandler>();
 builder.Services.AddSingleton<RuleErrorMetrics>();
 builder.Services.AddOpenApi();
+builder.Services.ConfigureHttpJsonOptions(
+    options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 
 var app = builder.Build();
 
