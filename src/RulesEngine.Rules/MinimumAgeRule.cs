@@ -3,7 +3,8 @@ using RulesEngine.Domain;
 
 namespace RulesEngine.Rules;
 
-[Rule("applicant.minimum-age", "Applicant is at least the configured age")]
+[Rule("applicant.minimum-age", "Applicant is at least the configured age",
+    DisplayName = "Minimum age")]
 public sealed class MinimumAgeRule : IRule<LoanApplication, MinimumAgeParameters>
 {
     public ValueTask<RuleOutcome> EvaluateAsync(

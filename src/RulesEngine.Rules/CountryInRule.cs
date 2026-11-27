@@ -2,7 +2,8 @@ using RulesEngine.Domain;
 
 namespace RulesEngine.Rules;
 
-[Rule("applicant.country-in", "Applicant lives in one of the configured countries")]
+[Rule("applicant.country-in", "Applicant lives in one of the configured countries",
+    DisplayName = "Country in list")]
 public sealed class CountryInRule : IRule<LoanApplication, CountryInParameters>
 {
     public ValueTask<RuleOutcome> EvaluateAsync(

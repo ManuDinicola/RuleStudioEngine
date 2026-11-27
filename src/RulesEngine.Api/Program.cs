@@ -39,6 +39,7 @@ app.UseExceptionHandler();
 // One group, so that authentication can be added to every endpoint with RequireAuthorization().
 var api = app.MapGroup("/api/v1");
 api.MapEvaluations();
+api.MapContextSchemas();
 api.MapRules();
 api.MapRuleSets();
 

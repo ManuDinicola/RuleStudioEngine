@@ -19,6 +19,23 @@ public sealed class RuleRegistrationTests
         Assert.Equal(typeof(RecordingRule), rule.RuleType);
         Assert.Equal(typeof(FakeInput), rule.InputType);
         Assert.Equal(typeof(FakeParameters), rule.ParametersType);
+        Assert.Equal("fake-input", rule.ContextSchemaId);
+        Assert.Equal("fake.recording", rule.DisplayName);
+        Assert.False(rule.Deprecated);
+    }
+
+    [Theory]
+    [InlineData(typeof(NamedRule), "A friendly name", true)]
+    [InlineData(typeof(BlankNameRule), "fake.blank-name", false)]
+    public void The_display_name_and_deprecation_come_from_the_attribute(
+        Type type, string displayName, bool deprecated)
+    {
+        using var provider = new ServiceCollection().AddRules([type]).BuildServiceProvider();
+
+        var rule = Assert.Single(provider.GetRequiredService<IRuleRegistry>().Rules);
+
+        Assert.Equal(displayName, rule.DisplayName);
+        Assert.Equal(deprecated, rule.Deprecated);
     }
 
     [Theory]

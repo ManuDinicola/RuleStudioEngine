@@ -10,10 +10,12 @@ internal static class RuleEndpoints
 
     private static IResult List(IRuleRegistry registry, IRuleSchemaProvider schemas) =>
         Results.Ok(registry.Rules
-            .Select(rule =>
-            {
-                var schema = schemas.Describe(rule);
-                return new RuleResponse(rule.Id, rule.Description, schema.Input, schema.Parameters);
-            })
+            .Select(rule => new RuleResponse(
+                rule.Id,
+                rule.DisplayName,
+                rule.Description,
+                rule.ContextSchemaId,
+                schemas.DescribeParameters(rule),
+                rule.Deprecated))
             .ToArray());
 }

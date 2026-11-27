@@ -100,6 +100,7 @@ public sealed class RuleContractTests
 
     private sealed record Leaf : Branch;
 
+    [ContextSchema("tree", "Tree")]
     private sealed record Tree
     {
         public Tree? Next { get; init; }

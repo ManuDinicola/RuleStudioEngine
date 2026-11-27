@@ -316,6 +316,12 @@ internal sealed class JsonShape(JsonSerializerOptions options)
     {
         try
         {
+            if (HasCombinedEnumNames(element, type, valueOptions))
+            {
+                errors.Add(new JsonShapeError(path, WrongType));
+                return;
+            }
+
             element.Deserialize(type, valueOptions);
         }
         catch (Exception exception) when (IsBindingFailure(exception))
@@ -323,4 +329,40 @@ internal sealed class JsonShape(JsonSerializerOptions options)
             errors.Add(new JsonShapeError(path, WrongType));
         }
     }
+
+    // The built-in enum converter reads "A,B" as the two values combined, even for an enum without [Flags], where the
+    // result is another member or none at all. Looks inside collections, which can reach here as a whole.
+    private static bool HasCombinedEnumNames(JsonElement element, Type type, JsonSerializerOptions valueOptions)
+    {
+        var valueType = Nullable.GetUnderlyingType(type) ?? type;
+        if (valueType.IsEnum)
+        {
+            return element.ValueKind == JsonValueKind.String
+                && IsCombinedName(element.GetString()!, valueType, valueOptions);
+        }
+
+        // A type read by a custom converter has no element type, so it is left to that converter.
+        var info = valueOptions.GetTypeInfo(type);
+        if (info.ElementType is not { } itemType)
+        {
+            return false;
+        }
+
+        return element.ValueKind switch
+        {
+            JsonValueKind.Array => element.EnumerateArray()
+                .Any(item => HasCombinedEnumNames(item, itemType, valueOptions)),
+            JsonValueKind.Object => element.EnumerateObject()
+                .Any(member => (info.KeyType is { IsEnum: true } keyType
+                        && IsCombinedName(member.Name, keyType, valueOptions))
+                    || HasCombinedEnumNames(member.Value, itemType, valueOptions)),
+            _ => false,
+        };
+    }
+
+    private static bool IsCombinedName(string name, Type enumType, JsonSerializerOptions valueOptions) =>
+        name.Contains(',', StringComparison.Ordinal)
+        && !enumType.IsDefined(typeof(FlagsAttribute), inherit: false)
+        // A converter written by a rule author may give the comma its own meaning.
+        && valueOptions.GetTypeInfo(enumType).Converter.GetType().Assembly == typeof(JsonSerializer).Assembly;
 }

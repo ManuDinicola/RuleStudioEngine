@@ -1,3 +1,4 @@
+using System.Reflection;
 using RulesEngine.Domain;
 
 namespace RulesEngine.Infrastructure;
@@ -8,4 +9,6 @@ internal sealed record ScannedRule(Type RuleType, RuleAttribute Attribute, Type 
     public Type InputType => Contract.GetGenericArguments()[0];
 
     public Type ParametersType => Contract.GetGenericArguments()[1];
+
+    public string ContextSchemaId => InputType.GetCustomAttribute<ContextSchemaAttribute>(inherit: false)!.Id;
 }

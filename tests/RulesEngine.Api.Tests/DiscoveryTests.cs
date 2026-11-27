@@ -22,24 +22,61 @@ public sealed class DiscoveryTests
         Assert.Equal(listed.Order(StringComparer.Ordinal), listed);
         Assert.All(rules.Values, rule =>
         {
+            Assert.Equal(
+                ["contextSchema", "deprecated", "description", "displayName", "id", "parameterSchema"],
+                rule.EnumerateObject().Select(member => member.Name).Order(StringComparer.Ordinal));
             Assert.NotEmpty(rule.GetProperty("description").GetString()!);
-            Assert.Equal("object", rule.GetProperty("inputSchema").GetProperty("type").GetString());
+            Assert.NotEmpty(rule.GetProperty("displayName").GetString()!);
             Assert.Equal("object", rule.GetProperty("parameterSchema").GetProperty("type").GetString());
         });
 
-        var minimumAge = rules["applicant.minimum-age"];
-        var input = minimumAge.GetProperty("inputSchema");
-        Assert.Contains("applicant", Required(input));
-        var applicant = input.GetProperty("properties").GetProperty("applicant");
-        Assert.Contains("age", Required(applicant));
-        Assert.Equal("integer", applicant.GetProperty("properties").GetProperty("age").GetProperty("type").GetString());
+        var countryIn = rules["applicant.country-in"];
+        Assert.Equal("Country in list", countryIn.GetProperty("displayName").GetString());
+        Assert.Equal("loan-application", countryIn.GetProperty("contextSchema").GetString());
+        Assert.False(countryIn.GetProperty("deprecated").GetBoolean());
 
+        var minimumAge = rules["applicant.minimum-age"];
         var parameters = minimumAge.GetProperty("parameterSchema");
         Assert.Equal(["minimumAge"], Required(parameters));
         Assert.False(parameters.GetProperty("additionalProperties").GetBoolean());
 
         var none = rules["loan.has-guarantor"].GetProperty("parameterSchema");
         Assert.False(none.TryGetProperty("properties", out var properties) && properties.EnumerateObject().Any());
+    }
+
+    [Fact]
+    public async Task Context_schemas_are_listed_with_their_json_schema()
+    {
+        using var api = new TestApi();
+
+        var response = await api.GetAsync("/api/v1/context-schemas");
+
+        Assert.Equal(HttpStatusCode.OK, response.Status);
+        // New context schemas need no change here.
+        var schema = response.Json.EnumerateArray()
+            .Single(item => item.GetProperty("id").GetString() == "loan-application");
+        Assert.Equal(
+            ["id", "jsonSchema", "name"],
+            schema.EnumerateObject().Select(member => member.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("Loan application", schema.GetProperty("name").GetString());
+        Assert.True(
+            JsonElement.DeepEquals(
+                JsonElement.Parse(
+                    """
+                    { "type": "object",
+                      "properties": {
+                        "applicant": { "type": "object",
+                          "properties": {
+                            "age": { "type": "integer" },
+                            "countryCode": { "type": "string" },
+                            "isBlacklisted": { "type": "boolean" } },
+                          "required": ["age", "countryCode"] },
+                        "amount": { "type": "number" },
+                        "hasGuarantor": { "type": "boolean" } },
+                      "required": ["applicant", "amount"] }
+                    """),
+                schema.GetProperty("jsonSchema")),
+            response.Text);
     }
 
     [Fact]
