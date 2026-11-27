@@ -8,7 +8,7 @@ namespace RulesEngine.Infrastructure;
 /// <summary>Registers rules in the container.</summary>
 public static class RuleServiceCollectionExtensions
 {
-    /// <summary>Registers every rule of <paramref name="assembly"/> as a singleton, with the rule registry.</summary>
+    /// <summary>Registers every rule of <paramref name="assembly"/> as a singleton, with the rule registry and binders.</summary>
     /// <exception cref="RuleRegistrationException">A rule class is invalid or an id is duplicated.</exception>
     public static IServiceCollection AddRules(this IServiceCollection services, Assembly assembly)
     {
@@ -30,6 +30,8 @@ public static class RuleServiceCollectionExtensions
         }
 
         services.AddSingleton<IRuleRegistry>(provider => new RuleRegistry(rules, provider));
+        services.TryAddSingleton<IContextBinder, JsonContextBinder>();
+        services.TryAddSingleton<IParameterBinder, JsonParameterBinder>();
         return services;
     }
 }

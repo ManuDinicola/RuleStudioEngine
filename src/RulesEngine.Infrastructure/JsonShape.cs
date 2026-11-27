@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
 namespace RulesEngine.Infrastructure;
@@ -87,7 +88,7 @@ internal static class JsonShape
                     .Where(member => string.Equals(member.Name, property.Name, StringComparison.OrdinalIgnoreCase))
                     .Select(member => member.Value),
             ];
-            var propertyPath = path.Length == 0 ? property.Name : $"{path}.{property.Name}";
+            var propertyPath = Combine(path, property.Name);
 
             if (matches.Length == 0)
             {
@@ -112,6 +113,22 @@ internal static class JsonShape
                 Walk(matches[0], typeInfo.Options.GetTypeInfo(property.PropertyType), propertyPath, errors);
             }
         }
+
+        ReportUnknownMembers(element, typeInfo, path, errors);
+    }
+
+    private static void ReportUnknownMembers(
+        JsonElement element, JsonTypeInfo typeInfo, string path, List<JsonShapeError> errors)
+    {
+        if (typeInfo.Options.UnmappedMemberHandling != JsonUnmappedMemberHandling.Disallow)
+        {
+            return;
+        }
+
+        errors.AddRange(element.EnumerateObject()
+            .Where(member => !typeInfo.Properties.Any(
+                property => string.Equals(member.Name, property.Name, StringComparison.OrdinalIgnoreCase)))
+            .Select(member => new JsonShapeError(Combine(path, member.Name), "is not a known field")));
     }
 
     private static void WalkArray(
@@ -141,6 +158,8 @@ internal static class JsonShape
             }
         }
     }
+
+    private static string Combine(string path, string name) => path.Length == 0 ? name : $"{path}.{name}";
 
     private static void CheckValue(
         JsonElement element, JsonTypeInfo typeInfo, string path, List<JsonShapeError> errors)
