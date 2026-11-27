@@ -31,6 +31,9 @@ var app = builder.Build();
 // Create every rule now, so that a missing dependency stops startup instead of failing a request.
 app.Services.GetRequiredService<IRuleRegistry>();
 
+Telemetry.WarnAboutIgnoredEndpoints(
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("RulesEngine.Api.Telemetry"), app.Configuration);
+
 app.UseExceptionHandler();
 
 // One group, so that authentication can be added to every endpoint with RequireAuthorization().

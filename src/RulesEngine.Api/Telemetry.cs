@@ -5,15 +5,36 @@ using OpenTelemetry.Trace;
 namespace RulesEngine.Api;
 
 /// <summary>OpenTelemetry traces and metrics.</summary>
-internal static class Telemetry
+internal static partial class Telemetry
 {
     private const string EndpointSetting = "OTEL_EXPORTER_OTLP_ENDPOINT";
 
     private const string ServiceName = "rules-engine";
 
+    // These configure an exporter but do not turn export on by themselves.
+    private static readonly string[] SignalEndpointSettings =
+        ["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"];
+
     // The default buckets are far too coarse to show a 5 ms target.
     private static readonly double[] DurationBuckets =
         [0.05, 0.1, 0.25, 0.5, 1, 2, 3, 4, 5, 7.5, 10, 25, 50, 100, 500];
+
+    /// <summary>
+    /// Warns when a signal's endpoint is set without the general one, so that missing telemetry is not a surprise.
+    /// Only names are logged: an endpoint can hold credentials.
+    /// </summary>
+    public static void WarnAboutIgnoredEndpoints(ILogger logger, IConfiguration configuration)
+    {
+        if (!string.IsNullOrWhiteSpace(configuration[EndpointSetting]))
+        {
+            return;
+        }
+
+        foreach (var setting in SignalEndpointSettings.Where(name => !string.IsNullOrWhiteSpace(configuration[name])))
+        {
+            LogIgnoredEndpoint(logger, setting, EndpointSetting);
+        }
+    }
 
     /// <summary>
     /// Collects traces and metrics. They are exported only when an OTLP endpoint is configured: without one the
@@ -58,4 +79,9 @@ internal static class Telemetry
 
         return services;
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Setting} is set but nothing is exported: export is turned on only by {Required}")]
+    private static partial void LogIgnoredEndpoint(ILogger logger, string setting, string required);
 }

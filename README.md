@@ -152,7 +152,7 @@ settings stop startup. They are read once.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `RuleSetsPath` | `rulesets` | Rule-set folder; relative paths start at the application folder |
+| `RuleSetsPath` | `rulesets` | Rule-set folder; relative paths start at the content root, which is the working directory |
 | `AllowInlineExpressions` | `true` | Whether callers may send an `expression` |
 | `MaxDepth` | `10` | Deepest expression (1 to 100) |
 | `MaxNodes` | `200` | Most nodes in one expression; also applies to rule-set files |
@@ -200,8 +200,10 @@ messages**, because a message can quote request data. Do not set log levels to `
 - **Logs:** JSON on the console, with trace and span ids. Each decision logs `evaluationId`, rule set, version,
   decision and duration. `Microsoft.AspNetCore` logs from `Warning`.
 - **Export:** traces and metrics go over OTLP **only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set**. Without it the
-  service makes no outbound call. The other standard `OTEL_*` variables apply; the service name is `rules-engine`
-  unless `OTEL_SERVICE_NAME` is set.
+  service makes no outbound call. `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `..._METRICS_ENDPOINT` can redirect one
+  signal, but only when the general endpoint is also set; alone they export nothing, and startup logs a warning.
+  Other standard `OTEL_*` exporter variables, such as headers and protocol, apply when export is on. The service name
+  is `rules-engine` unless `OTEL_SERVICE_NAME` is set.
 - **Traces:** W3C `traceparent` is honoured. The server span has the tag `rules.evaluation.id`. Health probes are not
   traced.
 
@@ -253,9 +255,9 @@ one evaluation at a time. HTTP and request parsing are not included, and the con
 | Case | p95 (100,000 single evaluations) | Mean (BenchmarkDotNet) | Allocated |
 |---|---|---|---|
 | Loaded rule set | 0.017 ms | 9.1 µs | 16 KB |
-| Inline expression | 0.086 ms | 86 µs | 173 KB |
+| Inline expression | 0.09 to 0.17 ms | 86 µs | 173 KB |
 
-The rules measured are the four sample rules, which do trivial work. On Windows, BenchmarkDotNet switches the power
+The inline p95 varied between runs on the same machine. The rules measured are the four sample rules, which do trivial work. On Windows, BenchmarkDotNet switches the power
 plan to High performance while it runs.
 
 ## Layout
