@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -7,20 +8,30 @@ namespace RulesEngine.Infrastructure;
 
 /// <summary>
 /// Compares a JSON document with the shape of a type and collects every mismatch. System.Text.Json alone stops at
-/// the first one.
+/// the first one. Thread-safe.
 /// </summary>
-internal static class JsonShape
+internal sealed class JsonShape(JsonSerializerOptions options)
 {
     private const string NotAnObject = "must be a JSON object";
     private const string WrongType = "has the wrong type";
     private const string Null = "must not be null";
+    private const string Required = "is required";
+
+    // Options that carry the serializer settings declared on one member.
+    private readonly ConcurrentDictionary<JsonPropertyInfo, JsonSerializerOptions> _memberOptions = new();
+
+    /// <summary>Whether JSON can set the member; computed and ignored members are never read.</summary>
+    public static bool IsRead(JsonTypeInfo declaring, JsonPropertyInfo property) =>
+        property.Set is not null
+        || property.AssociatedParameter is not null
+        || (property.ObjectCreationHandling ?? declaring.PreferredPropertyObjectCreationHandling)
+            == JsonObjectCreationHandling.Populate;
 
     /// <summary>
     /// Deserializes <paramref name="element"/> into <paramref name="type"/>. Returns null, and at least one error,
     /// when the document does not fit.
     /// </summary>
-    public static object? Deserialize(
-        JsonElement element, Type type, JsonSerializerOptions options, List<JsonShapeError> errors)
+    public object? Deserialize(JsonElement element, Type type, List<JsonShapeError> errors)
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
@@ -39,7 +50,7 @@ internal static class JsonShape
         {
             return element.Deserialize(type, options);
         }
-        catch (JsonException)
+        catch (Exception exception) when (IsBindingFailure(exception))
         {
             // The exception text and path can quote the document, so neither is passed on.
             errors.Add(new JsonShapeError("", "could not be read"));
@@ -47,8 +58,23 @@ internal static class JsonShape
         }
     }
 
-    private static void Walk(JsonElement element, JsonTypeInfo typeInfo, string path, List<JsonShapeError> errors)
+    /// <summary>Deserializes the value of one member, with the settings declared on it.</summary>
+    public object? ReadMember(JsonElement value, JsonTypeInfo declaring, JsonPropertyInfo property) =>
+        value.Deserialize(property.PropertyType, OptionsFor(declaring, property));
+
+    private static bool IsBindingFailure(Exception exception) =>
+        exception is JsonException or NotSupportedException or FormatException or InvalidOperationException;
+
+    private static string Combine(string path, string name) => path.Length == 0 ? name : $"{path}.{name}";
+
+    private void Walk(JsonElement element, JsonTypeInfo typeInfo, string path, List<JsonShapeError> errors)
     {
+        if (typeInfo.PolymorphismOptions is { } polymorphism)
+        {
+            WalkPolymorphic(element, typeInfo, polymorphism, path, errors);
+            return;
+        }
+
         switch (typeInfo.Kind)
         {
             case JsonTypeInfoKind.Object:
@@ -59,14 +85,22 @@ internal static class JsonShape
                 WalkArray(element, typeInfo, path, errors);
                 break;
 
+            case JsonTypeInfoKind.Dictionary:
+                WalkDictionary(element, typeInfo, path, errors);
+                break;
+
             default:
-                CheckValue(element, typeInfo, path, errors);
+                CheckValue(element, typeInfo.Type, options, path, errors);
                 break;
         }
     }
 
-    private static void WalkObject(
-        JsonElement element, JsonTypeInfo typeInfo, string path, List<JsonShapeError> errors)
+    private void WalkPolymorphic(
+        JsonElement element,
+        JsonTypeInfo typeInfo,
+        JsonPolymorphismOptions polymorphism,
+        string path,
+        List<JsonShapeError> errors)
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
@@ -74,14 +108,58 @@ internal static class JsonShape
             return;
         }
 
-        foreach (var property in typeInfo.Properties)
+        var name = polymorphism.TypeDiscriminatorPropertyName;
+        if (!element.TryGetProperty(name, out var discriminator))
         {
-            // Computed and ignored members are never read from JSON.
-            if (property.Set is null && property.AssociatedParameter is null)
+            if (typeInfo.Type.IsAbstract)
             {
-                continue;
+                errors.Add(new JsonShapeError(Combine(path, name), Required));
+            }
+            else
+            {
+                WalkObject(element, typeInfo, path, errors);
             }
 
+            return;
+        }
+
+        var derived = polymorphism.DerivedTypes
+            .Where(candidate => Matches(discriminator, candidate.TypeDiscriminator))
+            .Select(candidate => candidate.DerivedType)
+            .FirstOrDefault();
+        if (derived is null)
+        {
+            errors.Add(new JsonShapeError(Combine(path, name), "is not a recognised type"));
+            return;
+        }
+
+        WalkObject(element, options.GetTypeInfo(derived), path, errors, name);
+    }
+
+    private static bool Matches(JsonElement discriminator, object? expected) => expected switch
+    {
+        string text => discriminator.ValueKind == JsonValueKind.String && discriminator.ValueEquals(text),
+        int number => discriminator.ValueKind == JsonValueKind.Number
+            && discriminator.TryGetInt32(out var actual)
+            && actual == number,
+        _ => false,
+    };
+
+    private void WalkObject(
+        JsonElement element,
+        JsonTypeInfo typeInfo,
+        string path,
+        List<JsonShapeError> errors,
+        string? discriminatorName = null)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new JsonShapeError(path, NotAnObject));
+            return;
+        }
+
+        foreach (var property in typeInfo.Properties.Where(property => IsRead(typeInfo, property)))
+        {
             JsonElement[] matches =
             [
                 .. element.EnumerateObject()
@@ -94,7 +172,7 @@ internal static class JsonShape
             {
                 if (property.IsRequired)
                 {
-                    errors.Add(new JsonShapeError(propertyPath, "is required"));
+                    errors.Add(new JsonShapeError(propertyPath, Required));
                 }
             }
             else if (matches.Length > 1)
@@ -108,17 +186,66 @@ internal static class JsonShape
                     errors.Add(new JsonShapeError(propertyPath, Null));
                 }
             }
+            else if (HasOwnSettings(typeInfo, property))
+            {
+                // Only the serializer knows which shapes these settings accept.
+                CheckValue(matches[0], property.PropertyType, OptionsFor(typeInfo, property), propertyPath, errors);
+            }
             else
             {
-                Walk(matches[0], typeInfo.Options.GetTypeInfo(property.PropertyType), propertyPath, errors);
+                Walk(matches[0], options.GetTypeInfo(property.PropertyType), propertyPath, errors);
             }
         }
 
-        ReportUnknownMembers(element, typeInfo, path, errors);
+        ReportUnknownMembers(element, typeInfo, path, errors, discriminatorName);
+    }
+
+    private bool HasOwnSettings(JsonTypeInfo declaring, JsonPropertyInfo property)
+    {
+        if (property.CustomConverter is not null)
+        {
+            return true;
+        }
+
+        if ((property.NumberHandling ?? declaring.NumberHandling) is null)
+        {
+            return false;
+        }
+
+        // Number handling concerns plain values and collections of them; nested objects are still walked.
+        var info = options.GetTypeInfo(property.PropertyType);
+        return info.Kind == JsonTypeInfoKind.None
+            || (info.ElementType is { } element && options.GetTypeInfo(element).Kind == JsonTypeInfoKind.None);
+    }
+
+    private JsonSerializerOptions OptionsFor(JsonTypeInfo declaring, JsonPropertyInfo property)
+    {
+        var converter = property.CustomConverter;
+        var numberHandling = property.NumberHandling ?? declaring.NumberHandling;
+        if (converter is null && numberHandling is null)
+        {
+            return options;
+        }
+
+        return _memberOptions.GetOrAdd(property, _ =>
+        {
+            var memberOptions = new JsonSerializerOptions(options);
+            memberOptions.NumberHandling = numberHandling ?? options.NumberHandling;
+            if (converter is not null)
+            {
+                memberOptions.Converters.Insert(0, converter);
+            }
+
+            return memberOptions;
+        });
     }
 
     private static void ReportUnknownMembers(
-        JsonElement element, JsonTypeInfo typeInfo, string path, List<JsonShapeError> errors)
+        JsonElement element,
+        JsonTypeInfo typeInfo,
+        string path,
+        List<JsonShapeError> errors,
+        string? discriminatorName)
     {
         if (typeInfo.Options.UnmappedMemberHandling != JsonUnmappedMemberHandling.Disallow)
         {
@@ -126,13 +253,12 @@ internal static class JsonShape
         }
 
         errors.AddRange(element.EnumerateObject()
-            .Where(member => !typeInfo.Properties.Any(
+            .Where(member => member.Name != discriminatorName && !typeInfo.Properties.Any(
                 property => string.Equals(member.Name, property.Name, StringComparison.OrdinalIgnoreCase)))
             .Select(member => new JsonShapeError(Combine(path, member.Name), "is not a known field")));
     }
 
-    private static void WalkArray(
-        JsonElement element, JsonTypeInfo typeInfo, string path, List<JsonShapeError> errors)
+    private void WalkArray(JsonElement element, JsonTypeInfo typeInfo, string path, List<JsonShapeError> errors)
     {
         if (element.ValueKind != JsonValueKind.Array)
         {
@@ -141,35 +267,56 @@ internal static class JsonShape
         }
 
         var elementType = typeInfo.ElementType!;
-        var allowsNull = Nullable.GetUnderlyingType(elementType) is not null;
-        var elementInfo = typeInfo.Options.GetTypeInfo(elementType);
-
         var index = 0;
         foreach (var item in element.EnumerateArray())
         {
             var itemPath = string.Create(CultureInfo.InvariantCulture, $"{path}[{index++}]");
-            if (item.ValueKind != JsonValueKind.Null)
-            {
-                Walk(item, elementInfo, itemPath, errors);
-            }
-            else if (!allowsNull)
-            {
-                errors.Add(new JsonShapeError(itemPath, Null));
-            }
+            WalkItem(item, elementType, itemPath, errors);
         }
     }
 
-    private static string Combine(string path, string name) => path.Length == 0 ? name : $"{path}.{name}";
+    private void WalkDictionary(JsonElement element, JsonTypeInfo typeInfo, string path, List<JsonShapeError> errors)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new JsonShapeError(path, NotAnObject));
+            return;
+        }
+
+        var errorCount = errors.Count;
+        foreach (var member in element.EnumerateObject())
+        {
+            // Keys are data from the document, so they never appear in a path.
+            WalkItem(member.Value, typeInfo.ElementType!, Combine(path, "*"), errors);
+        }
+
+        if (errors.Count == errorCount)
+        {
+            // Catches keys that cannot be converted to the key type.
+            CheckValue(element, typeInfo.Type, options, path, errors);
+        }
+    }
+
+    private void WalkItem(JsonElement item, Type itemType, string path, List<JsonShapeError> errors)
+    {
+        if (item.ValueKind != JsonValueKind.Null)
+        {
+            Walk(item, options.GetTypeInfo(itemType), path, errors);
+        }
+        else if (Nullable.GetUnderlyingType(itemType) is null)
+        {
+            errors.Add(new JsonShapeError(path, Null));
+        }
+    }
 
     private static void CheckValue(
-        JsonElement element, JsonTypeInfo typeInfo, string path, List<JsonShapeError> errors)
+        JsonElement element, Type type, JsonSerializerOptions valueOptions, string path, List<JsonShapeError> errors)
     {
         try
         {
-            element.Deserialize(typeInfo);
+            element.Deserialize(type, valueOptions);
         }
-        catch (Exception exception)
-            when (exception is JsonException or NotSupportedException or FormatException or InvalidOperationException)
+        catch (Exception exception) when (IsBindingFailure(exception))
         {
             errors.Add(new JsonShapeError(path, WrongType));
         }

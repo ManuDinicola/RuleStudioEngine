@@ -10,6 +10,8 @@ namespace RulesEngine.Infrastructure;
 /// <summary>Binds parameters with System.Text.Json and validates them with DataAnnotations.</summary>
 public sealed class JsonParameterBinder : IParameterBinder
 {
+    private readonly JsonShape _shape = new(RulesJson.Parameters);
+
     /// <inheritdoc />
     public ParameterBinding Bind(RuleDescriptor rule, JsonElement? parameters)
     {
@@ -33,10 +35,10 @@ public sealed class JsonParameterBinder : IParameterBinder
 
         var element = parameters!.Value;
         var shapeErrors = new List<JsonShapeError>();
-        var value = JsonShape.Deserialize(element, rule.ParametersType, RulesJson.Parameters, shapeErrors);
+        var value = _shape.Deserialize(element, rule.ParametersType, shapeErrors);
         var typeInfo = RulesJson.Parameters.GetTypeInfo(rule.ParametersType);
 
-        List<string> errors = [.. shapeErrors.Select(error => Format(error.Field, error.Message))];
+        List<string> errors = [.. shapeErrors.Distinct().Select(error => Format(error.Field, error.Message))];
         errors.AddRange(value is not null
             ? Validate(value, typeInfo)
             : ValidateReadableProperties(element, typeInfo, shapeErrors));
@@ -57,11 +59,12 @@ public sealed class JsonParameterBinder : IParameterBinder
     /// When no object could be built, still checks the attributes of every property that can be read, so that all
     /// errors are reported together.
     /// </summary>
-    private static List<string> ValidateReadableProperties(
+    private List<string> ValidateReadableProperties(
         JsonElement element, JsonTypeInfo typeInfo, List<JsonShapeError> shapeErrors)
     {
         var errors = new List<string>();
-        if (element.ValueKind != JsonValueKind.Object)
+        // An error on the document as a whole means no member can be trusted.
+        if (element.ValueKind != JsonValueKind.Object || shapeErrors.Any(error => error.Field.Length == 0))
         {
             return errors;
         }
@@ -82,7 +85,7 @@ public sealed class JsonParameterBinder : IParameterBinder
 
             var results = new List<ValidationResult>();
             Validator.TryValidateValue(
-                member.Value.Deserialize(typeInfo.Options.GetTypeInfo(property.PropertyType)),
+                _shape.ReadMember(member.Value, typeInfo, property),
                 new ValidationContext(new object()) { MemberName = clrMember.Name, DisplayName = clrMember.Name },
                 results,
                 clrMember.GetCustomAttributes<ValidationAttribute>());

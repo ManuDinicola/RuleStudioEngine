@@ -22,7 +22,7 @@ internal static class RuleScanner
                 continue;
             }
 
-            var problem = FindProblem(type, attribute, contracts);
+            var problem = FindProblem(type, attribute, contracts) ?? FindBindingProblem(contracts[0]);
             if (problem is null)
             {
                 rules.Add(new ScannedRule(type, attribute!, contracts[0]));
@@ -53,6 +53,20 @@ internal static class RuleScanner
             _ when string.IsNullOrWhiteSpace(attribute.Id) => "has a blank rule id.",
             _ => null,
         };
+
+    private static string? FindBindingProblem(Type contract)
+    {
+        var types = contract.GetGenericArguments();
+        if (JsonContract.FindProblem(types[0], RulesJson.Context) is { } inputProblem)
+        {
+            return $"has an input type JSON cannot bind: {inputProblem}";
+        }
+
+        return types[1] != typeof(NoParameters)
+            && JsonContract.FindProblem(types[1], RulesJson.Parameters) is { } parameterProblem
+                ? $"has a parameter type JSON cannot bind: {parameterProblem}"
+                : null;
+    }
 
     private static bool IsRuleContract(Type type) =>
         type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IRule<,>);

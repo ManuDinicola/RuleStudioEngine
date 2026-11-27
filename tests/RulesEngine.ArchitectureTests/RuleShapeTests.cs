@@ -13,8 +13,13 @@ public sealed class RuleShapeTests
             .Where(type => type.IsClass && type.GetInterfaces().Any(IsRuleContract))
             .ToList();
 
-        // Guards against the test passing because it found nothing.
-        Assert.Equal(4, rules.Count);
+        // Guards against the test passing because it found nothing. New rules need no change here.
+        Assert.Subset(
+            rules.Select(rule => rule.Name).ToHashSet(StringComparer.Ordinal),
+            new HashSet<string>(StringComparer.Ordinal)
+            {
+                "MinimumAgeRule", "CountryInRule", "HasGuarantorRule", "IsBlacklistedRule",
+            });
         Assert.All(rules, rule =>
         {
             Assert.True(rule.IsSealed, $"{rule.Name} is not sealed.");

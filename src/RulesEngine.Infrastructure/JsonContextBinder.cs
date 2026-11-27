@@ -6,6 +6,8 @@ namespace RulesEngine.Infrastructure;
 /// <summary>Binds a context with System.Text.Json. Stateless and thread-safe.</summary>
 public sealed class JsonContextBinder : IContextBinder
 {
+    private readonly JsonShape _shape = new(RulesJson.Context);
+
     /// <inheritdoc />
     public ContextBinding Bind(JsonElement context, IReadOnlyList<InputRequirement> requirements)
     {
@@ -18,7 +20,7 @@ public sealed class JsonContextBinder : IContextBinder
         {
             string[] ruleIds = [.. requirement.SelectMany(r => r.RuleIds).Distinct(StringComparer.Ordinal)];
             var errors = new List<JsonShapeError>();
-            var input = JsonShape.Deserialize(context, requirement.Key, RulesJson.Context, errors);
+            var input = _shape.Deserialize(context, requirement.Key, errors);
 
             if (input is not null)
             {

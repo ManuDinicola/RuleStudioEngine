@@ -57,17 +57,23 @@ public sealed class RuleScannerTests
     }
 
     [Fact]
-    public void The_rules_assembly_yields_the_four_sample_rules_sorted_by_id()
+    public void The_rules_assembly_yields_the_sample_rules_and_lists_all_rules_sorted_by_id()
     {
         using var provider = new ServiceCollection()
             .AddRules(typeof(MinimumAgeRule).Assembly)
             .BuildServiceProvider();
+        var registry = provider.GetRequiredService<IRuleRegistry>();
 
-        var rules = provider.GetRequiredService<IRuleRegistry>().Rules;
-
-        Assert.Equal(
+        // New rules need no change here.
+        Assert.All(
             ["applicant.country-in", "applicant.is-blacklisted", "applicant.minimum-age", "loan.has-guarantor"],
-            rules.Select(rule => rule.Id));
-        Assert.All(rules, rule => Assert.Equal(typeof(LoanApplication), rule.InputType));
+            id =>
+            {
+                Assert.True(registry.TryGet(id, out var rule));
+                Assert.Equal(typeof(LoanApplication), rule.InputType);
+            });
+        Assert.Equal(
+            registry.Rules.Select(rule => rule.Id).Order(StringComparer.Ordinal),
+            registry.Rules.Select(rule => rule.Id));
     }
 }
