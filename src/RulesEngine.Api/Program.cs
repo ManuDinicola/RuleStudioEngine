@@ -5,6 +5,7 @@ using RulesEngine.Rules;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRules(typeof(MinimumAgeRule).Assembly);
+builder.Services.AddRuleSets(builder.Configuration);
 
 var app = builder.Build();
 

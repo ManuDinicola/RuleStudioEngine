@@ -13,6 +13,12 @@ public static class RuleSetServiceCollectionExtensions
     {
         services.AddRuleSetOptions(configuration);
         services.TryAddSingleton<ExpressionValidator>();
+        services.TryAddSingleton<IExpressionReader, JsonExpressionReader>();
+        services.TryAddSingleton<RuleSetLocation>();
+        services.TryAddSingleton<IRuleSetLoader, RuleSetLoader>();
+        services.TryAddSingleton<RuleSetStore>();
+        services.TryAddSingleton<IRuleSetProvider>(provider => provider.GetRequiredService<RuleSetStore>());
+        services.AddHostedService<RuleSetStartupService>();
         return services;
     }
 
