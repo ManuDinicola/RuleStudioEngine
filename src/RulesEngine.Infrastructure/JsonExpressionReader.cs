@@ -11,6 +11,7 @@ namespace RulesEngine.Infrastructure;
 /// </summary>
 public sealed class JsonExpressionReader : IExpressionReader
 {
+    private const int MaxIdLength = 64;
     private const string UnknownKind = "must be one of 'rule', 'and', 'or', 'xor', 'not'";
 
     /// <inheritdoc />
@@ -47,7 +48,9 @@ public sealed class JsonExpressionReader : IExpressionReader
 
     private static NodeDefinition ReadObject(JsonElement element, string location, List<ValidationError> errors)
     {
+        var firstError = errors.Count;
         var members = JsonMembers.Read(element, location, errors);
+        var id = ReadId(members, location, errors);
         var (order, orderIsUnreadable) = ReadOrder(members, location, errors);
 
         NodeDefinition node;
@@ -61,15 +64,49 @@ public sealed class JsonExpressionReader : IExpressionReader
             node = (kind.ValueKind == JsonValueKind.String ? kind.GetString() : null) switch
             {
                 "rule" => ReadRule(members, location, order, errors),
-                "and" => ReadGroup(members, location, order, LogicalOperator.And, errors),
-                "or" => ReadGroup(members, location, order, LogicalOperator.Or, errors),
-                "xor" => ReadGroup(members, location, order, LogicalOperator.Xor, errors),
-                "not" => ReadGroup(members, location, order, LogicalOperator.Not, errors),
+                "and" => ReadGroup(members, location, order, LogicalOperator.And, id, firstError, errors),
+                "or" => ReadGroup(members, location, order, LogicalOperator.Or, id, firstError, errors),
+                "xor" => ReadGroup(members, location, order, LogicalOperator.Xor, id, firstError, errors),
+                "not" => ReadGroup(members, location, order, LogicalOperator.Not, id, firstError, errors),
                 _ => ReadUnknown(location, order, errors),
             };
         }
 
-        return node with { OrderIsUnreadable = orderIsUnreadable };
+        // A group has done this already, before its children added their own errors.
+        if (node is not GroupDefinition)
+        {
+            AttributeTo(id, firstError, errors);
+        }
+
+        return node with { Id = id, OrderIsUnreadable = orderIsUnreadable };
+    }
+
+    private static string? ReadId(
+        Dictionary<string, JsonElement> members, string location, List<ValidationError> errors)
+    {
+        if (!members.TryGetValue("id", out var value))
+        {
+            return null;
+        }
+
+        if (value.ValueKind == JsonValueKind.String
+            && value.GetString() is { Length: <= MaxIdLength } id
+            && !string.IsNullOrWhiteSpace(id))
+        {
+            return id;
+        }
+
+        errors.Add(new ValidationError($"{location}.id", "must be a non-empty string of at most 64 characters"));
+        return null;
+    }
+
+    /// <summary>Marks the errors from <paramref name="firstError"/> onwards as those of one node.</summary>
+    private static void AttributeTo(string? nodeId, int firstError, List<ValidationError> errors)
+    {
+        for (var i = firstError; i < errors.Count; i++)
+        {
+            errors[i] = errors[i] with { NodeId = nodeId };
+        }
     }
 
     private static (int? Order, bool IsUnreadable) ReadOrder(
@@ -99,7 +136,7 @@ public sealed class JsonExpressionReader : IExpressionReader
     private static RuleDefinition ReadRule(
         Dictionary<string, JsonElement> members, string location, int? order, List<ValidationError> errors)
     {
-        JsonMembers.ReportUnknown(members, location, errors, "kind", "order", "rule", "parameters");
+        JsonMembers.ReportUnknown(members, location, errors, "id", "kind", "order", "rule", "parameters");
 
         string? ruleId = null;
         if (!members.TryGetValue("rule", out var rule))
@@ -126,9 +163,11 @@ public sealed class JsonExpressionReader : IExpressionReader
         string location,
         int? order,
         LogicalOperator logicalOperator,
+        string? id,
+        int firstError,
         List<ValidationError> errors)
     {
-        JsonMembers.ReportUnknown(members, location, errors, "kind", "order", "children");
+        JsonMembers.ReportUnknown(members, location, errors, "id", "kind", "order", "children");
 
         List<NodeDefinition>? children = null;
         if (!members.TryGetValue("children", out var array))
@@ -139,7 +178,10 @@ public sealed class JsonExpressionReader : IExpressionReader
         {
             errors.Add(new ValidationError($"{location}.children", "must be an array"));
         }
-        else
+
+        AttributeTo(id, firstError, errors);
+
+        if (array.ValueKind == JsonValueKind.Array)
         {
             children = [];
             foreach (var child in array.EnumerateArray())

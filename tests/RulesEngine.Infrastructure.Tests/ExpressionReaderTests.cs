@@ -98,5 +98,76 @@ public sealed class ExpressionReaderTests
         Assert.Equal(4, Assert.IsType<GroupDefinition>(read.Root).Children!.Count);
     }
 
+    [Fact]
+    public void The_id_of_every_kind_of_node_is_read()
+    {
+        var read = Read(
+            """
+            { "kind": "and", "id": "n-root", "children": [
+              { "kind": "rule", "id": "n-a", "rule": "a" },
+              { "kind": "nand", "id": "n-unknown" },
+              { "kind": "rule", "rule": "a" } ] }
+            """);
+
+        var root = Assert.IsType<GroupDefinition>(read.Root);
+        Assert.Equal("n-root", root.Id);
+        Assert.Equal(["n-a", "n-unknown", null], root.Children!.Select(child => child.Id));
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(64, true)]
+    [InlineData(65, false)]
+    public void An_id_has_at_most_64_characters(int length, bool valid)
+    {
+        var id = new string('a', length);
+
+        var read = Read($$"""{ "kind": "rule", "rule": "a", "id": "{{id}}" }""");
+
+        Assert.Equal(valid ? id : null, read.Root.Id);
+        Assert.Equal(valid ? 0 : 1, read.Errors.Count);
+    }
+
+    [Theory]
+    [InlineData("\"\"")]
+    [InlineData("\" \"")]
+    [InlineData("1")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    public void An_id_that_is_not_a_non_empty_string_is_an_error(string id)
+    {
+        var read = Read($$"""{ "kind": "rule", "rule": "a", "id": {{id}} }""");
+
+        Assert.Equal(
+            new ValidationError("e.id", "must be a non-empty string of at most 64 characters"),
+            Assert.Single(read.Errors));
+        Assert.Null(read.Root.Id);
+    }
+
+    [Fact]
+    public void Format_errors_carry_the_id_of_their_own_node_only()
+    {
+        var read = Read(
+            """
+            { "kind": "and", "extra": 1, "id": "n-root", "children": [
+              { "kind": "rule", "order": "x", "order": 1, "id": "n-a" },
+              { "kind": "nand" },
+              5 ] }
+            """);
+
+        Assert.Equal(
+            [
+                ("e.children[0].order", "n-a"),
+                ("e.children[0].order", "n-a"),
+                ("e.children[0].rule", "n-a"),
+                ("e.children[1].kind", null),
+                ("e.children[2]", null),
+                ("e.extra", "n-root"),
+            ],
+            read.Errors.Select(error => (error.Location, error.NodeId))
+                .OrderBy(error => error.Location, StringComparer.Ordinal));
+        Assert.All(read.Errors, error => Assert.Equal(ValidationCodes.DefinitionInvalid, error.Code));
+    }
+
     private static ExpressionRead Read(string json) => new JsonExpressionReader().Read(JsonElement.Parse(json), "e");
 }

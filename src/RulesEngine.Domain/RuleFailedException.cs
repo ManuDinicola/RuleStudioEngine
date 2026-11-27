@@ -4,7 +4,8 @@ namespace RulesEngine.Domain;
 /// <param name="ruleId">Id of the failing rule.</param>
 /// <param name="path">Path of the failing node.</param>
 /// <param name="innerException">The exception thrown by the rule.</param>
-public sealed class RuleFailedException(string ruleId, string path, Exception innerException)
+/// <param name="nodeId">Id of the failing node, when it has one.</param>
+public sealed class RuleFailedException(string ruleId, string path, Exception innerException, string? nodeId = null)
     : Exception($"Rule '{ruleId}' at '{path}' failed.", innerException)
 {
     /// <summary>Id of the failing rule.</summary>
@@ -12,4 +13,7 @@ public sealed class RuleFailedException(string ruleId, string path, Exception in
 
     /// <summary>Path of the failing node.</summary>
     public string Path { get; } = path;
+
+    /// <summary>Id of the failing node, when it has one.</summary>
+    public string? NodeId { get; } = nodeId;
 }

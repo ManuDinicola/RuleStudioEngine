@@ -129,6 +129,9 @@ inside the file count. Only `*.json` files are read, and names starting with a d
 - A node is `{ "kind": "rule", "order", "rule", "parameters" }` or `{ "kind": "and" | "or" | "xor" | "not", "order",
   "children" }`. `xor` means exactly one child is true.
 - `order` is required on every node except the root and unique among siblings. The root is depth 1.
+- Any node may have an `id`: a non-empty string of at most 64 characters, unique within the expression (case matters).
+  The trace returns it as `nodeId`, and so do the errors about that node and the `rule-failed` problem. Without an
+  `id` there is no `nodeId` member.
 - Unknown fields are errors. `evaluationMode` is `ShortCircuit` (default) or `Full`.
 - Check a definition without deploying it: `POST /api/v1/rulesets/validate`.
 
@@ -181,7 +184,20 @@ Errors are Problem Details; switch on `type`. No response ever holds a partial d
 | `payload-too-large` | 413 |
 | `unsupported-media-type` | 415 |
 | `expression-invalid` | 422 |
-| `rule-failed` (with `ruleId`, `path`, `evaluationId`), `internal-error` | 500 |
+| `rule-failed` (with `ruleId`, `path`, `nodeId`, `evaluationId`), `internal-error` | 500 |
+
+The errors of `request-invalid`, `expression-invalid` and the validate endpoint are
+`{ "location", "message", "code", "nodeId"? }`. `code` is one of:
+
+| `code` | Meaning |
+|---|---|
+| `rule-unknown` | The rule is not registered |
+| `parameters-invalid` | Rule parameters are missing or invalid |
+| `limits-exceeded` | The expression is deeper than `MaxDepth` or has more than `MaxNodes` nodes |
+| `gate-min-inputs` | `and`, `or` or `xor` has fewer than 2 children |
+| `not-single-input` | `not` does not have exactly 1 child |
+| `node-id-duplicate` | Two nodes have the same `id` |
+| `definition-invalid` | Any other problem |
 
 Behaviour beyond the specification, or departing from it:
 

@@ -74,7 +74,7 @@ internal static class EvaluationEndpoints
                 failure.Path,
                 evaluationId,
                 SafeExceptionText.Describe(failure.InnerException!));
-            return ApiProblems.RuleFailed(failure.RuleId, failure.Path, evaluationId);
+            return ApiProblems.RuleFailed(failure.RuleId, failure.Path, failure.NodeId, evaluationId);
         }
 
         var durationMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -123,6 +123,7 @@ internal static class EvaluationEndpoints
         {
             Path = entry.Path,
             Node = entry.Node,
+            NodeId = entry.NodeId,
             Result = entry.Result.ToString(),
             Reason = entry.Reason,
         };

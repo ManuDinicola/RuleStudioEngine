@@ -39,14 +39,22 @@ internal static class ApiProblems
             "The expression is invalid.",
             ("errors", ErrorLimit.Apply(errors)));
 
-    public static IResult RuleFailed(string ruleId, string path, Guid evaluationId) =>
-        Create(
+    public static IResult RuleFailed(string ruleId, string path, string? nodeId, Guid evaluationId)
+    {
+        List<(string Name, object Value)> extensions = [("ruleId", ruleId), ("path", path)];
+        if (nodeId is not null)
+        {
+            extensions.Add(("nodeId", nodeId));
+        }
+
+        extensions.Add(("evaluationId", evaluationId));
+
+        return Create(
             StatusCodes.Status500InternalServerError,
             "rule-failed",
             "A rule failed. No decision was made.",
-            ("ruleId", ruleId),
-            ("path", path),
-            ("evaluationId", evaluationId));
+            [.. extensions]);
+    }
 
     public static IResult InternalError() =>
         Create(StatusCodes.Status500InternalServerError, "internal-error", "An unexpected error occurred.");

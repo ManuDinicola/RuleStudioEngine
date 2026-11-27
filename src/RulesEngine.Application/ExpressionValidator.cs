@@ -25,14 +25,18 @@ public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder
             [
                 new ValidationError(root.Location, string.Create(
                     CultureInfo.InvariantCulture,
-                    $"the expression has {nodeCount} nodes; the maximum is {limits.MaxNodes}")),
+                    $"the expression has {nodeCount} nodes; the maximum is {limits.MaxNodes}"))
+                {
+                    Code = ValidationCodes.LimitsExceeded,
+                    NodeId = root.Id,
+                },
             ])
             {
                 IsOverNodeLimit = true,
             };
         }
 
-        var run = new Run(limits, []);
+        var run = new Run(limits, [], new HashSet<string>(StringComparer.Ordinal));
 
         // The root has no siblings, so its order means nothing.
         var tree = Build(root, order: 0, depth: 1, run);
@@ -63,26 +67,50 @@ public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder
     /// <summary>Returns null when the node, or anything below it, cannot be built.</summary>
     private Node? Build(NodeDefinition definition, int order, int depth, Run run)
     {
+        CheckId(definition, run);
+
         if (depth > run.Limits.MaxDepth)
         {
             if (!run.DepthReported)
             {
                 run.DepthReported = true;
-                run.Errors.Add(new ValidationError(definition.Location, string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"the expression is deeper than the maximum depth of {run.Limits.MaxDepth}")));
+                run.Errors.Add(Error(
+                    definition,
+                    definition.Location,
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"the expression is deeper than the maximum depth of {run.Limits.MaxDepth}"),
+                    ValidationCodes.LimitsExceeded));
             }
 
             return null;
         }
 
-        return definition switch
+        Node? node = definition switch
         {
             RuleDefinition rule => BuildRule(rule, order, run),
             GroupDefinition group => BuildGroup(group, order, depth, run),
             _ => null,
         };
+
+        return node is null ? null : node with { Id = definition.Id };
     }
+
+    private static void CheckId(NodeDefinition definition, Run run)
+    {
+        if (definition.Id is { } id && !run.Ids.Add(id))
+        {
+            run.Errors.Add(Error(
+                definition,
+                $"{definition.Location}.id",
+                $"'{id}' is already used by another node",
+                ValidationCodes.NodeIdDuplicate));
+        }
+    }
+
+    private static ValidationError Error(
+        NodeDefinition node, string location, string message, string code = ValidationCodes.DefinitionInvalid) =>
+        new(location, message) { Code = code, NodeId = node.Id };
 
     private RuleNode? BuildRule(RuleDefinition definition, int order, Run run)
     {
@@ -93,14 +121,17 @@ public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder
 
         if (!registry.TryGet(definition.RuleId, out var rule))
         {
-            run.Errors.Add(new ValidationError(
-                $"{definition.Location}.rule", $"unknown rule '{definition.RuleId}'"));
+            run.Errors.Add(Error(
+                definition,
+                $"{definition.Location}.rule",
+                $"unknown rule '{definition.RuleId}'",
+                ValidationCodes.RuleUnknown));
             return null;
         }
 
         var binding = binder.Bind(rule, definition.Parameters);
-        run.Errors.AddRange(binding.Errors.Select(
-            message => new ValidationError($"{definition.Location}.parameters", message)));
+        run.Errors.AddRange(binding.Errors.Select(message => Error(
+            definition, $"{definition.Location}.parameters", message, ValidationCodes.ParametersInvalid)));
 
         return binding.Value is { } parameters ? new RuleNode(order, rule.Id, parameters) : null;
     }
@@ -143,9 +174,11 @@ public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder
             _ => "not",
         };
         var needed = isNot ? "exactly 1 child" : "at least 2 children";
-        run.Errors.Add(new ValidationError(
+        run.Errors.Add(Error(
+            definition,
             $"{definition.Location}.children",
-            string.Create(CultureInfo.InvariantCulture, $"'{name}' needs {needed} but has {count}")));
+            string.Create(CultureInfo.InvariantCulture, $"'{name}' needs {needed} but has {count}"),
+            isNot ? ValidationCodes.NotSingleInput : ValidationCodes.GateMinInputs));
         return false;
     }
 
@@ -161,13 +194,14 @@ public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder
                 valid = false;
                 if (!child.OrderIsUnreadable)
                 {
-                    run.Errors.Add(new ValidationError($"{child.Location}.order", "is required"));
+                    run.Errors.Add(Error(child, $"{child.Location}.order", "is required"));
                 }
             }
             else if (!used.Add(order))
             {
                 valid = false;
-                run.Errors.Add(new ValidationError(
+                run.Errors.Add(Error(
+                    child,
                     $"{child.Location}.order",
                     string.Create(CultureInfo.InvariantCulture, $"{order} is already used by a sibling")));
             }
@@ -176,8 +210,10 @@ public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder
         return valid;
     }
 
-    private sealed class Run(ExpressionLimits limits, List<ValidationError> errors)
+    private sealed class Run(ExpressionLimits limits, List<ValidationError> errors, HashSet<string> ids)
     {
+        public HashSet<string> Ids { get; } = ids;
+
         public ExpressionLimits Limits { get; } = limits;
 
         public List<ValidationError> Errors { get; } = errors;
