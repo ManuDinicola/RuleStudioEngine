@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/RulesEngine.Application/RulesEngine.Application.csproj" />
+    <ProjectReference Include="../../src/RulesEngine.Domain/RulesEngine.Domain.csproj" />
+    <ProjectReference Include="../../src/RulesEngine.Infrastructure/RulesEngine.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/RulesEngine.Rules/RulesEngine.Rules.csproj" />
+  </ItemGroup>
+</Project>
