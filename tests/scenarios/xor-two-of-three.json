@@ -1,0 +1,40 @@
+{
+  "description": "xor over (true, true, false) is false.",
+  "ruleSet": {
+    "id": "xor-example",
+    "version": 1,
+    "expression": {
+      "kind": "xor",
+      "children": [
+        {
+          "kind": "rule",
+          "order": 10,
+          "rule": "loan.has-guarantor"
+        },
+        {
+          "kind": "rule",
+          "order": 20,
+          "rule": "applicant.minimum-age",
+          "parameters": {
+            "minimumAge": 18
+          }
+        },
+        {
+          "kind": "rule",
+          "order": 30,
+          "rule": "applicant.is-blacklisted"
+        }
+      ]
+    }
+  },
+  "context": {
+    "applicant": {
+      "age": 34,
+      "countryCode": "FR",
+      "isBlacklisted": false
+    },
+    "amount": 25000,
+    "hasGuarantor": true
+  },
+  "expectedDecision": false
+}

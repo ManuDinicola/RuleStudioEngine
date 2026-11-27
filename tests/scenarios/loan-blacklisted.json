@@ -1,0 +1,15 @@
+{
+  "description": "Fails on applicant.is-blacklisted.",
+  "ruleSetId": "loan-eligibility",
+  "ruleSetVersion": 3,
+  "context": {
+    "applicant": {
+      "age": 34,
+      "countryCode": "BE",
+      "isBlacklisted": true
+    },
+    "amount": 25000,
+    "hasGuarantor": true
+  },
+  "expectedDecision": false
+}

@@ -1,0 +1,15 @@
+{
+  "description": "Fails on loan.has-guarantor: no guarantor and the country does not help.",
+  "ruleSetId": "loan-eligibility",
+  "ruleSetVersion": 3,
+  "context": {
+    "applicant": {
+      "age": 34,
+      "countryCode": "DE",
+      "isBlacklisted": false
+    },
+    "amount": 25000,
+    "hasGuarantor": false
+  },
+  "expectedDecision": false
+}

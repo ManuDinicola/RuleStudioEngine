@@ -1,0 +1,15 @@
+{
+  "description": "Exactly the minimum age is old enough.",
+  "ruleSetId": "loan-eligibility",
+  "ruleSetVersion": 3,
+  "context": {
+    "applicant": {
+      "age": 18,
+      "countryCode": "FR",
+      "isBlacklisted": false
+    },
+    "amount": 25000,
+    "hasGuarantor": true
+  },
+  "expectedDecision": true
+}

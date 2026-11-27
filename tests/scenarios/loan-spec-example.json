@@ -1,0 +1,15 @@
+{
+  "description": "The example of section 6.1: outside the countries, with a guarantor.",
+  "ruleSetId": "loan-eligibility",
+  "ruleSetVersion": 3,
+  "context": {
+    "applicant": {
+      "age": 34,
+      "countryCode": "FR",
+      "isBlacklisted": false
+    },
+    "amount": 25000,
+    "hasGuarantor": true
+  },
+  "expectedDecision": true
+}

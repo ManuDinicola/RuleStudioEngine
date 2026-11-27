@@ -1,0 +1,15 @@
+{
+  "description": "A listed country needs no guarantor.",
+  "ruleSetId": "loan-eligibility",
+  "ruleSetVersion": 3,
+  "context": {
+    "applicant": {
+      "age": 34,
+      "countryCode": "BE",
+      "isBlacklisted": false
+    },
+    "amount": 25000,
+    "hasGuarantor": false
+  },
+  "expectedDecision": true
+}
