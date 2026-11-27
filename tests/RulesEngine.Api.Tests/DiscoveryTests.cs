@@ -14,9 +14,12 @@ public sealed class DiscoveryTests
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
         var rules = response.Json.EnumerateArray().ToDictionary(rule => rule.GetProperty("id").GetString()!);
-        Assert.Equal(
+        // New rules need no change here.
+        Assert.All(
             ["applicant.country-in", "applicant.is-blacklisted", "applicant.minimum-age", "loan.has-guarantor"],
-            rules.Keys.Order(StringComparer.Ordinal));
+            id => Assert.Contains(id, rules.Keys));
+        var listed = response.Json.EnumerateArray().Select(rule => rule.GetProperty("id").GetString()!).ToList();
+        Assert.Equal(listed.Order(StringComparer.Ordinal), listed);
         Assert.All(rules.Values, rule =>
         {
             Assert.NotEmpty(rule.GetProperty("description").GetString()!);

@@ -1,0 +1,276 @@
+# Rules Engine
+
+A stateless .NET 10 service that evaluates a JSON context against an ordered set of business rules combined with
+`and`, `or`, `xor` and `not`, and returns a decision with its trace. Rules are code; configuration only combines and
+parameterises them. The full specification is in [docs/SPEC.md](docs/SPEC.md).
+
+## Run, test, measure
+
+You need the .NET 10 SDK (`global.json` selects it).
+
+```sh
+dotnet build
+dotnet test
+dotnet run --project src/RulesEngine.Api --no-launch-profile -- --urls http://localhost:8080
+```
+
+```sh
+curl -s http://localhost:8080/api/v1/evaluations -H "Content-Type: application/json" -d '{
+  "ruleSetId": "loan-eligibility",
+  "context": { "applicant": { "age": 34, "countryCode": "FR", "isBlacklisted": false },
+               "amount": 25000, "hasGuarantor": true },
+  "options": { "includeTrace": true }
+}'
+```
+
+Coverage and the golden scenarios (see [tests/scenarios](tests/scenarios/README.md); analysts add cases as JSON files):
+
+```sh
+dotnet test --collect:"XPlat Code Coverage"
+dotnet test tests/RulesEngine.Api.Tests --filter FullyQualifiedName~ScenarioTests
+```
+
+## Add a rule
+
+Adding a rule takes one class, its tests and a rule-set file. Nothing in Domain, Application, Infrastructure or Api
+changes. This example checks a maximum loan amount.
+
+**1. The rule**, in `src/RulesEngine.Rules`, one public type per file. Reuse an input record such as
+`LoanApplication` when the rule reads the same context.
+
+`MaximumAmountParameters.cs`
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+
+namespace RulesEngine.Rules;
+
+public sealed record MaximumAmountParameters
+{
+    [Range(1, 1_000_000)]
+    public required int MaximumAmount { get; init; }
+}
+```
+
+`MaximumAmountRule.cs`
+
+```csharp
+using System.Globalization;
+using RulesEngine.Domain;
+
+namespace RulesEngine.Rules;
+
+[Rule("loan.maximum-amount", "Amount is at most the configured maximum")]
+public sealed class MaximumAmountRule : IRule<LoanApplication, MaximumAmountParameters>
+{
+    public ValueTask<RuleOutcome> EvaluateAsync(
+        LoanApplication input, MaximumAmountParameters parameters, CancellationToken ct) =>
+        ValueTask.FromResult(input.Amount <= parameters.MaximumAmount
+            ? RuleOutcome.Satisfied()
+            : RuleOutcome.NotSatisfied(string.Create(
+                CultureInfo.InvariantCulture,
+                $"Amount {input.Amount} is above {parameters.MaximumAmount}")));
+}
+```
+
+A rule without parameters uses `NoParameters`. Rules are singletons: keep them stateless, never use `DateTime.Now`,
+`Random` or static mutable state (inject a `TimeProvider` if you need the date), and do no I/O. An input or parameter
+type that JSON cannot bind stops the service at startup.
+
+**2. Its tests**, `tests/RulesEngine.Rules.Tests/MaximumAmountRuleTests.cs`: satisfied, not satisfied and the
+boundary. `Applications.With()` builds an application with an amount of 25000.
+
+```csharp
+using RulesEngine.Domain;
+
+namespace RulesEngine.Rules.Tests;
+
+public sealed class MaximumAmountRuleTests
+{
+    [Theory]
+    [InlineData(25001, true)]
+    [InlineData(25000, true)]
+    [InlineData(24999, false)]
+    public async Task Satisfied_up_to_the_maximum(int maximum, bool expected)
+    {
+        var outcome = await new MaximumAmountRule().EvaluateAsync(
+            Applications.With(),
+            new MaximumAmountParameters { MaximumAmount = maximum },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, outcome.IsSatisfied);
+        Assert.Equal(expected ? null : "Amount 25000 is above 24999", outcome.Reason);
+    }
+}
+```
+
+**3. A rule-set file** that uses its id, for example `src/RulesEngine.Api/rulesets/small-loan.v1.json`:
+
+```json
+{
+  "id": "small-loan",
+  "version": 1,
+  "expression": {
+    "kind": "rule",
+    "rule": "loan.maximum-amount",
+    "parameters": { "maximumAmount": 50000 }
+  }
+}
+```
+
+Run `dotnet test`. A new version of an existing rule set becomes the default for callers that name no version, so
+check the callers and the tests of that rule set before adding one.
+
+## Rule sets
+
+One JSON file per rule-set version, directly in the rule-set folder. File names are free; the `id` and `version`
+inside the file count. Only `*.json` files are read, and names starting with a dot are ignored.
+
+- A node is `{ "kind": "rule", "order", "rule", "parameters" }` or `{ "kind": "and" | "or" | "xor" | "not", "order",
+  "children" }`. `xor` means exactly one child is true.
+- `order` is required on every node except the root and unique among siblings. The root is depth 1.
+- Unknown fields are errors. `evaluationMode` is `ShortCircuit` (default) or `Full`.
+- Check a definition without deploying it: `POST /api/v1/rulesets/validate`.
+
+**Startup.** Any invalid file, a missing folder or a folder without rule-set files stops the service. Each problem is
+logged with the file name.
+
+**Reload.** Changes apply without a restart, within 5 seconds. The whole folder is validated as one snapshot: if it
+is invalid, the previous one stays active, an error is logged and `rules.ruleset.reload.failures` increases.
+Evaluations in progress finish on the version they started with.
+
+- Besides file notifications, the service compares the files every 2 seconds. This covers a deleted and recreated
+  folder, slow polling and Kubernetes ConfigMap updates (see Known limitations).
+- On volumes without file notifications, you may also set `DOTNET_USE_POLLING_FILE_WATCHER=true`.
+- Replace several files at once where you can, for example by swapping the folder. Files copied one by one more than
+  half a second apart can count a failure, or briefly mix old and new rule sets.
+
+## Settings
+
+Section `RulesEngine` of `appsettings.json`, or environment variables such as `RulesEngine__MaxDepth`. Invalid
+settings stop startup. They are read once.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `RuleSetsPath` | `rulesets` | Rule-set folder; relative paths start at the application folder |
+| `AllowInlineExpressions` | `true` | Whether callers may send an `expression` |
+| `MaxDepth` | `10` | Deepest expression (1 to 100) |
+| `MaxNodes` | `200` | Most nodes in one expression; also applies to rule-set files |
+| `MaxRequestBodyBytes` | `262144` | Largest request body |
+
+## API
+
+The OpenAPI document is at `/openapi/v1.json`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/v1/evaluations` | Evaluate a context against a rule set or an inline expression |
+| GET | `/api/v1/rules` | Registered rules with input and parameter JSON schemas |
+| GET | `/api/v1/rulesets` | Loaded rule sets and versions |
+| GET | `/api/v1/rulesets/{id}?version=` | One definition, as written |
+| POST | `/api/v1/rulesets/validate` | `200` with `valid` and `errors` |
+| GET | `/health/live`, `/health/ready` | Liveness; readiness once a valid snapshot is loaded |
+
+Errors are Problem Details; switch on `type`. No response ever holds a partial decision.
+
+| `type` | Status |
+|---|---|
+| `request-invalid` | 400 (other 4xx statuses when the web server rejects the request, such as 408) |
+| `inline-disabled`, `context-invalid` | 400 |
+| `ruleset-not-found` | 404 |
+| `payload-too-large` | 413 |
+| `unsupported-media-type` | 415 |
+| `expression-invalid` | 422 |
+| `rule-failed` (with `ruleId`, `path`, `evaluationId`), `internal-error` | 500 |
+
+Behaviour beyond the specification, or departing from it:
+
+- Unknown request fields are rejected. Unknown fields inside `context` are ignored. Request JSON is strict: no
+  comments, trailing commas or repeated fields.
+- Inline responses have no `ruleSetId` or `ruleSetVersion`.
+- An error response lists at most 100 errors, then says how many more there are.
+- An expression over `MaxNodes` reports only that error.
+
+## Observability and privacy
+
+The context can hold personal data. At the default log level and above, logs and telemetry never contain the
+context, the trace or rule reasons. **A failing rule is logged with exception types and stack traces but no exception
+messages**, because a message can quote request data. Do not set log levels to `Debug` or `Trace` in production.
+
+- **Logs:** JSON on the console, with trace and span ids. Each decision logs `evaluationId`, rule set, version,
+  decision and duration. `Microsoft.AspNetCore` logs from `Warning`.
+- **Export:** traces and metrics go over OTLP **only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set**. Without it the
+  service makes no outbound call. The other standard `OTEL_*` variables apply; the service name is `rules-engine`
+  unless `OTEL_SERVICE_NAME` is set.
+- **Traces:** W3C `traceparent` is honoured. The server span has the tag `rules.evaluation.id`. Health probes are not
+  traced.
+
+| Metric | Kind | Tags |
+|---|---|---|
+| `rules.evaluations` | counter | `ruleset`, `version`, `decision` |
+| `rules.evaluation.duration` | histogram (ms) | `ruleset` |
+| `rules.errors` | counter | `rule` |
+| `rules.ruleset.reload.failures` | counter | |
+
+Inline expressions are tagged `(inline)`.
+
+## Container and deployment
+
+> **The image has not been built or run yet.** Docker was not running while this was written. Build and test it
+> before relying on it.
+
+```sh
+docker build -t rules-engine .
+docker run --rm -p 8080:8080 rules-engine
+```
+
+To replace the rule sets baked into the image, mount a folder: `-v /path/to/rulesets:/app/rulesets:ro`.
+
+- The image is the chiseled ASP.NET runtime and runs as its non-root user. It has no shell, so there is no
+  `HEALTHCHECK`: point the orchestrator's HTTP probes at `/health/live` and `/health/ready` on port 8080.
+- **The service speaks plain HTTP and does not authenticate callers.** TLS and access control belong to the API
+  gateway. Port 8080 must not be reachable except through the gateway.
+
+## Performance
+
+Target: p95 of an evaluation under 5 ms in-process for 50 rules.
+
+```sh
+dotnet run -c Release --project benchmarks/RulesEngine.Benchmarks -- latency   # p95 of single evaluations
+dotnet run -c Release --project benchmarks/RulesEngine.Benchmarks              # BenchmarkDotNet
+```
+
+Measured on 2026-11-27: AMD Ryzen 7 5700X, Windows 11, .NET 10.0.15, workstation GC, 50 rules in `Full` mode,
+one evaluation at a time. HTTP and request parsing are not included, and the container was not measured.
+
+| Case | p95 (100,000 single evaluations) | Mean (BenchmarkDotNet) | Allocated |
+|---|---|---|---|
+| Loaded rule set | 0.017 ms | 9.1 µs | 16 KB |
+| Inline expression | 0.086 ms | 86 µs | 173 KB |
+
+The rules measured are the four sample rules, which do trivial work. On Windows, BenchmarkDotNet switches the power
+plan to High performance while it runs.
+
+## Layout
+
+| Project | Holds |
+|---|---|
+| `RulesEngine.Domain` | Expression tree, evaluator, rule contract. References nothing. |
+| `RulesEngine.Application` | Use case, ports, expression validation |
+| `RulesEngine.Rules` | The rules and their records. References only Domain. |
+| `RulesEngine.Infrastructure` | JSON reading and binding, rule registry, rule-set loading and reload |
+| `RulesEngine.Api` | Endpoints, errors, health, telemetry, composition |
+
+Architecture tests enforce the references and that rules use no network or database library.
+
+## Known limitations
+
+- **Kubernetes ConfigMap reload is untested.** Its tests need symbolic links and were skipped on Windows. Run the
+  tests on Linux, then verify on a cluster.
+- A rule-set file that cannot be read is retried only after another change or file notification.
+- `null` inside a list or dictionary in the context is rejected, even if the input type allows it.
+- A parameter type with `[JsonExtensionData]` still rejects extra fields.
+- Some parameter error messages mix JSON and C# field names.
+- The OpenAPI document omits the extra fields of error responses and the allowed `evaluationMode` values.
+- When a definition is over the node limit, an unknown top-level field whose name starts with `expression` is left
+  out of the errors.
