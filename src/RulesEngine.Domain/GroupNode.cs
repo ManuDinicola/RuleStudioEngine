@@ -26,6 +26,11 @@ public sealed record GroupNode : Node
                 $"Operator '{logicalOperator}' cannot have {children.Count} children.", nameof(children));
         }
 
+        if (children.Any(child => child is null))
+        {
+            throw new ArgumentException("A child node cannot be null.", nameof(children));
+        }
+
         Node[] sorted = [.. children.OrderBy(child => child.Order)];
         if (sorted.DistinctBy(child => child.Order).Count() != sorted.Length)
         {
