@@ -80,7 +80,7 @@ internal static class RuleSetDocumentReader
             errors.Add(new ValidationError("expression", "is required"));
         }
 
-        return new RuleSetDocument(id, version, description, mode, expression);
+        return new RuleSetDocument(id, version, description, mode, expression, root.Clone());
     }
 
     private static string? ReadId(Dictionary<string, JsonElement> members, List<ValidationError> errors)

@@ -178,18 +178,34 @@ public sealed class ExpressionValidatorTests : IDisposable
     }
 
     [Fact]
-    public void Each_limit_is_reported_once_and_custom_limits_apply()
+    public void The_depth_limit_is_reported_once_and_custom_limits_apply()
     {
         var root = Group("e", null, LogicalOperator.And, Chain(5, "e.a", 10), Chain(5, "e.b", 20));
 
-        var validation = new ExpressionValidator(
-                _provider.GetRequiredService<IRuleRegistry>(), _provider.GetRequiredService<IParameterBinder>())
-            .Validate(root, new ExpressionLimits(MaxDepth: 3, MaxNodes: 4));
+        var validation = Validator().Validate(root, new ExpressionLimits(MaxDepth: 3, MaxNodes: 200));
 
-        Assert.Equal(2, validation.Errors.Count);
-        Assert.Single(validation.Errors, error => error.Message.Contains("depth", StringComparison.Ordinal));
-        Assert.Single(validation.Errors, error => error.Message.Contains("nodes", StringComparison.Ordinal));
+        Assert.Contains("depth of 3", Assert.Single(validation.Errors).Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Over_the_node_limit_only_that_error_is_reported()
+    {
+        var binder = new CountingBinder();
+        NodeDefinition[] unknown =
+            [.. Enumerable.Range(1, 200).Select(i => Age($"e.children[{i}]", 1, """{ "minimumAge": -1 }"""))];
+
+        var validation = new ExpressionValidator(_provider.GetRequiredService<IRuleRegistry>(), binder)
+            .Validate(Group("e", null, LogicalOperator.And, unknown), Defaults);
+
+        Assert.Null(validation.Root);
+        Assert.Equal(
+            new ValidationError("e", "the expression has 201 nodes; the maximum is 200"),
+            Assert.Single(validation.Errors));
+        Assert.Equal(0, binder.Calls);
+    }
+
+    private ExpressionValidator Validator() =>
+        new(_provider.GetRequiredService<IRuleRegistry>(), _provider.GetRequiredService<IParameterBinder>());
 
     /// <summary>A path of <paramref name="depth"/> nodes: negations ending in a rule.</summary>
     private static NodeDefinition Chain(int depth, string location = "e", int? order = null) =>
@@ -221,6 +237,17 @@ public sealed class ExpressionValidatorTests : IDisposable
         new ExpressionValidator(
                 _provider.GetRequiredService<IRuleRegistry>(), _provider.GetRequiredService<IParameterBinder>())
             .Validate(root, Defaults);
+
+    private sealed class CountingBinder : IParameterBinder
+    {
+        public int Calls { get; private set; }
+
+        public ParameterBinding Bind(RuleDescriptor rule, JsonElement? parameters)
+        {
+            Calls++;
+            return new ParameterBinding(null, ["bad"]);
+        }
+    }
 
     private void AssertSingleError(NodeDefinition root, string location, string message)
     {

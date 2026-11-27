@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -186,6 +187,23 @@ public sealed class RuleSetLoadingTests : IDisposable
         await host.StartAsync(TestContext.Current.CancellationToken);
 
         Assert.Single(Provider(host).RuleSets);
+    }
+
+    [Fact]
+    public async Task A_definition_is_returned_as_written()
+    {
+        _folder.Write("loan.v3.json", SampleRuleSet.Json);
+        _folder.Write("loan.v1.json", RuleSetFolder.Json("loan-eligibility", 1));
+        using var host = await StartAsync();
+        var provider = Provider(host);
+
+        Assert.True(provider.TryGetDefinition("loan-eligibility", null, out var latest));
+        Assert.True(provider.TryGetDefinition("loan-eligibility", 1, out var first));
+        Assert.False(provider.TryGetDefinition("loan-eligibility", 2, out _));
+        Assert.False(provider.TryGetDefinition("unknown", null, out _));
+
+        Assert.True(JsonElement.DeepEquals(JsonElement.Parse(SampleRuleSet.Json), latest));
+        Assert.Equal(1, first.GetProperty("version").GetInt32());
     }
 
     private static IRuleSetProvider Provider(IHost host) => host.Services.GetRequiredService<IRuleSetProvider>();

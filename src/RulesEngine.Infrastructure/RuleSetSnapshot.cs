@@ -8,20 +8,20 @@ namespace RulesEngine.Infrastructure;
 internal sealed class RuleSetSnapshot
 {
     // Versions of each id in ascending order.
-    private readonly FrozenDictionary<string, RuleSet[]> _byId;
+    private readonly FrozenDictionary<string, LoadedRuleSet[]> _byId;
 
-    public RuleSetSnapshot(IEnumerable<RuleSet> ruleSets)
+    public RuleSetSnapshot(IEnumerable<LoadedRuleSet> ruleSets)
     {
-        RuleSet[] sorted =
+        LoadedRuleSet[] sorted =
         [
             .. ruleSets
-                .OrderBy(ruleSet => ruleSet.Id, StringComparer.Ordinal)
-                .ThenBy(ruleSet => ruleSet.Version),
+                .OrderBy(loaded => loaded.RuleSet.Id, StringComparer.Ordinal)
+                .ThenBy(loaded => loaded.RuleSet.Version),
         ];
 
-        RuleSets = Array.AsReadOnly(sorted);
+        RuleSets = Array.AsReadOnly(sorted.Select(loaded => loaded.RuleSet).ToArray());
         _byId = sorted
-            .GroupBy(ruleSet => ruleSet.Id, StringComparer.Ordinal)
+            .GroupBy(loaded => loaded.RuleSet.Id, StringComparer.Ordinal)
             .ToFrozenDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
     }
 
@@ -29,14 +29,14 @@ internal sealed class RuleSetSnapshot
 
     public IReadOnlyList<RuleSet> RuleSets { get; }
 
-    public bool TryGet(string id, int? version, [NotNullWhen(true)] out RuleSet? ruleSet)
+    public bool TryGet(string id, int? version, [NotNullWhen(true)] out LoadedRuleSet? loaded)
     {
-        ruleSet = !_byId.TryGetValue(id, out var versions)
+        loaded = !_byId.TryGetValue(id, out var versions)
             ? null
             : version is null
                 ? versions[^1]
-                : Array.Find(versions, candidate => candidate.Version == version);
+                : Array.Find(versions, candidate => candidate.RuleSet.Version == version);
 
-        return ruleSet is not null;
+        return loaded is not null;
     }
 }

@@ -38,7 +38,7 @@ internal sealed class RuleSetLoader(
         }
 
         var limits = new ExpressionLimits(options.Value.MaxDepth, options.Value.MaxNodes);
-        var ruleSets = new List<RuleSet>();
+        var ruleSets = new List<LoadedRuleSet>();
         var errors = new List<RuleSetFileError>();
         var definedIn = new Dictionary<(string Id, int Version), string>();
 
@@ -59,7 +59,7 @@ internal sealed class RuleSetLoader(
     private bool LoadFile(
         string path,
         ExpressionLimits limits,
-        List<RuleSet> ruleSets,
+        List<LoadedRuleSet> ruleSets,
         List<RuleSetFileError> errors,
         Dictionary<(string Id, int Version), string> definedIn)
     {
@@ -103,8 +103,9 @@ internal sealed class RuleSetLoader(
         }
 
         // With no problem reported, the document and its tree are complete.
-        ruleSets.Add(new RuleSet(
-            document!.Id!, document.Version!.Value, document.Description, document.Mode, root!));
+        var ruleSet = new RuleSet(
+            document!.Id!, document.Version!.Value, document.Description, document.Mode, root!);
+        ruleSets.Add(new LoadedRuleSet(ruleSet, document.Json));
         return true;
     }
 }

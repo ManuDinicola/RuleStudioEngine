@@ -8,21 +8,28 @@ namespace RulesEngine.Application;
 /// <param name="binder">Binds the parameters of rule nodes.</param>
 public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder binder)
 {
-    /// <summary>Checks the whole definition and reports every problem together.</summary>
+    /// <summary>
+    /// Checks the whole definition and reports every problem together. An expression over the node limit gets only
+    /// that error.
+    /// </summary>
     public ExpressionValidation Validate(NodeDefinition root, ExpressionLimits limits)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(limits);
 
-        var run = new Run(limits, []);
-
         var nodeCount = Count(root);
         if (nodeCount > limits.MaxNodes)
         {
-            run.Errors.Add(new ValidationError(root.Location, string.Create(
-                CultureInfo.InvariantCulture,
-                $"the expression has {nodeCount} nodes; the maximum is {limits.MaxNodes}")));
+            // Nothing else is checked, so that an oversized expression cannot produce thousands of errors.
+            return new ExpressionValidation(null,
+            [
+                new ValidationError(root.Location, string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"the expression has {nodeCount} nodes; the maximum is {limits.MaxNodes}")),
+            ]);
         }
+
+        var run = new Run(limits, []);
 
         // The root has no siblings, so its order means nothing.
         var tree = Build(root, order: 0, depth: 1, run);
