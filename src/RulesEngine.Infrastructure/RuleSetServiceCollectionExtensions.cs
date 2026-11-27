@@ -1,0 +1,25 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace RulesEngine.Infrastructure;
+
+/// <summary>Registers rule-set settings and loading.</summary>
+public static class RuleSetServiceCollectionExtensions
+{
+    /// <summary>Registers everything needed to load rule sets from configuration files.</summary>
+    public static IServiceCollection AddRuleSets(this IServiceCollection services, IConfiguration configuration) =>
+        services.AddRuleSetOptions(configuration);
+
+    internal static IServiceCollection AddRuleSetOptions(
+        this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.AddOptions<RulesEngineOptions>()
+            .Bind(configuration.GetSection(RulesEngineOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        return services;
+    }
+}

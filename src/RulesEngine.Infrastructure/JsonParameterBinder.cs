@@ -40,19 +40,32 @@ public sealed class JsonParameterBinder : IParameterBinder
 
         List<string> errors = [.. shapeErrors.Distinct().Select(error => Format(error.Field, error.Message))];
         errors.AddRange(value is not null
-            ? Validate(value, typeInfo)
+            ? ValidateObject(value, element, typeInfo)
             : ValidateReadableProperties(element, typeInfo, shapeErrors));
 
         return errors.Count == 0 ? Success(value!) : Failure(errors);
     }
 
-    private static IEnumerable<string> Validate(object value, JsonTypeInfo typeInfo)
+    private List<string> ValidateObject(object value, JsonElement element, JsonTypeInfo typeInfo)
     {
         var results = new List<ValidationResult>();
-        Validator.TryValidateObject(value, new ValidationContext(value), results, validateAllProperties: true);
+        try
+        {
+            Validator.TryValidateObject(value, new ValidationContext(value), results, validateAllProperties: true);
+        }
+        catch (Exception)
+        {
+            // A validator is the rule author's code and may throw, for example [MinLength] on a number.
+            // Check the properties one at a time to name the one at fault.
+            var errors = ValidateReadableProperties(element, typeInfo, []);
+            return errors.Count > 0 ? errors : ["the parameters could not be validated"];
+        }
 
-        return results.Select(result => Format(
-            JsonNameOf(typeInfo, result.MemberNames.FirstOrDefault()), result.ErrorMessage!));
+        return
+        [
+            .. results.Select(result => Format(
+                JsonNameOf(typeInfo, result.MemberNames.FirstOrDefault()), result.ErrorMessage!)),
+        ];
     }
 
     /// <summary>
@@ -83,16 +96,35 @@ public sealed class JsonParameterBinder : IParameterBinder
                 continue;
             }
 
-            var results = new List<ValidationResult>();
-            Validator.TryValidateValue(
-                _shape.ReadMember(member.Value, typeInfo, property),
-                new ValidationContext(new object()) { MemberName = clrMember.Name, DisplayName = clrMember.Name },
-                results,
-                clrMember.GetCustomAttributes<ValidationAttribute>());
-            errors.AddRange(results.Select(result => Format(property.Name, result.ErrorMessage!)));
+            errors.AddRange(clrMember.GetCustomAttributes<ValidationAttribute>()
+                .SelectMany(attribute => ValidateValue(attribute, member.Value, typeInfo, property, clrMember.Name)));
         }
 
         return errors;
+    }
+
+    private IEnumerable<string> ValidateValue(
+        ValidationAttribute attribute,
+        JsonElement value,
+        JsonTypeInfo declaring,
+        JsonPropertyInfo property,
+        string clrName)
+    {
+        var results = new List<ValidationResult>();
+        try
+        {
+            Validator.TryValidateValue(
+                _shape.ReadMember(value, declaring, property),
+                new ValidationContext(new object()) { MemberName = clrName, DisplayName = clrName },
+                results,
+                [attribute]);
+        }
+        catch (Exception)
+        {
+            return [Format(property.Name, $"{attribute.GetType().Name} cannot validate this value")];
+        }
+
+        return results.Select(result => Format(property.Name, result.ErrorMessage!));
     }
 
     private static string JsonNameOf(JsonTypeInfo typeInfo, string? clrName) =>
