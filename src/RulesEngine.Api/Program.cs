@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using RulesEngine.Api;
 using RulesEngine.Application;
 using RulesEngine.Infrastructure;
@@ -12,6 +13,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<UnexpectedErrorHandler>();
 builder.Services.AddSingleton<RuleErrorMetrics>();
 builder.Services.AddOpenApi();
+builder.Services.AddHealthChecks().AddCheck<RuleSetHealthCheck>("rule-sets", tags: ["ready"]);
 builder.Services.ConfigureHttpJsonOptions(
     options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 
@@ -29,5 +31,9 @@ api.MapRules();
 api.MapRuleSets();
 
 app.MapOpenApi();
+
+// Liveness runs no check: the process answering is enough. Both are outside the API group, without authentication.
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 
 app.Run();
