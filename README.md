@@ -216,15 +216,22 @@ Inline expressions are tagged `(inline)`.
 
 ## Container and deployment
 
-> **The image has not been built or run yet.** Docker was not running while this was written. Build and test it
-> before relying on it.
-
 ```sh
 docker build -t rules-engine .
 docker run --rm -p 8080:8080 rules-engine
 ```
 
-To replace the rule sets baked into the image, mount a folder: `-v /path/to/rulesets:/app/rulesets:ro`.
+To replace the rule sets baked into the image, mount a folder: `-v /path/to/rulesets:/app/rulesets:ro`. If the
+mounted rule sets are invalid, the container exits with a non-zero code and logs each problem. The code is 139 when
+the service is the container's first process, and 134 with `docker run --init`; neither means a memory fault here.
+
+All tests also run on Linux; on Windows the two ConfigMap tests are skipped, on Linux the two file-lock tests:
+
+```sh
+docker run --rm -v "$PWD:/work" -w /work mcr.microsoft.com/dotnet/sdk:10.0 dotnet test
+```
+
+Run it on a clean copy of the repository, so that Windows and Linux build output are not mixed.
 
 - The image is the chiseled ASP.NET runtime and runs as its non-root user. It has no shell, so there is no
   `HEALTHCHECK`: point the orchestrator's HTTP probes at `/health/live` and `/health/ready` on port 8080.
@@ -265,8 +272,8 @@ Architecture tests enforce the references and that rules use no network or datab
 
 ## Known limitations
 
-- **Kubernetes ConfigMap reload is untested.** Its tests need symbolic links and were skipped on Windows. Run the
-  tests on Linux, then verify on a cluster.
+- **Kubernetes ConfigMap reload has not been tried on a cluster.** It passes on Linux in the tests and with the
+  container reading a Docker volume laid out and updated the way a ConfigMap volume is.
 - A rule-set file that cannot be read is retried only after another change or file notification.
 - `null` inside a list or dictionary in the context is rejected, even if the input type allows it.
 - A parameter type with `[JsonExtensionData]` still rejects extra fields.

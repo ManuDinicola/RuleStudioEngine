@@ -135,7 +135,10 @@ public sealed class BackupCheckTests : IDisposable
         }
         else
         {
-            File.Move(source, destination, overwrite: true);
+            // .NET has no call that renames a link to a folder over another one; 'mv -T' is a single rename(2).
+            using var mv = Process.Start("mv", ["-T", source, destination]);
+            mv.WaitForExit();
+            Assert.Equal(0, mv.ExitCode);
         }
     }
 
