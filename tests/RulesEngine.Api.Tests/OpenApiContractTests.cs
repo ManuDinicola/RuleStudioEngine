@@ -35,6 +35,18 @@ public sealed class OpenApiContractTests : IAsyncLifetime
     }
 
     [Fact]
+    public void Trace_entries_and_validation_errors_describe_the_node_id_and_the_code()
+    {
+        var schemas = _document.GetProperty("components").GetProperty("schemas");
+
+        var entry = schemas.GetProperty("TraceEntryResponse");
+        Assert.True(entry.GetProperty("properties").TryGetProperty("nodeId", out _));
+        var error = schemas.GetProperty("ValidationError");
+        Assert.Equal(["code", "location", "message"], Required(error));
+        Assert.True(error.GetProperty("properties").TryGetProperty("nodeId", out _));
+    }
+
+    [Fact]
     public void Numbers_are_not_described_as_strings()
     {
         var checkedTypes = 0;

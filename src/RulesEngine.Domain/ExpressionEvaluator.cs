@@ -34,7 +34,10 @@ public sealed class ExpressionEvaluator
         {
             case RuleNode rule:
                 var outcome = await InvokeRuleAsync(rule, path, run.Invoker, ct).ConfigureAwait(false);
-                run.Trace.Add(new TraceEntry(path, rule.RuleId, ToResult(outcome.IsSatisfied), outcome.Reason));
+                run.Trace.Add(new TraceEntry(path, rule.RuleId, ToResult(outcome.IsSatisfied), outcome.Reason)
+                {
+                    NodeId = rule.Id,
+                });
                 return outcome.IsSatisfied;
 
             case GroupNode group:
@@ -42,7 +45,10 @@ public sealed class ExpressionEvaluator
                 var slot = run.Trace.Count;
                 run.Trace.Add(null!);
                 var satisfied = await EvaluateGroupAsync(group, path, run, ct).ConfigureAwait(false);
-                run.Trace[slot] = new TraceEntry(path, NameOf(group.Operator), ToResult(satisfied));
+                run.Trace[slot] = new TraceEntry(path, NameOf(group.Operator), ToResult(satisfied))
+                {
+                    NodeId = group.Id,
+                };
                 return satisfied;
 
             default:
@@ -61,7 +67,7 @@ public sealed class ExpressionEvaluator
         catch (Exception exception)
             when (!(exception is OperationCanceledException && ct.IsCancellationRequested))
         {
-            throw new RuleFailedException(rule.RuleId, path, exception);
+            throw new RuleFailedException(rule.RuleId, path, exception, rule.Id);
         }
     }
 
@@ -119,11 +125,11 @@ public sealed class ExpressionEvaluator
         switch (node)
         {
             case RuleNode rule:
-                trace.Add(new TraceEntry(path, rule.RuleId, TraceResult.Skipped));
+                trace.Add(new TraceEntry(path, rule.RuleId, TraceResult.Skipped) { NodeId = rule.Id });
                 break;
 
             case GroupNode group:
-                trace.Add(new TraceEntry(path, NameOf(group.Operator), TraceResult.Skipped));
+                trace.Add(new TraceEntry(path, NameOf(group.Operator), TraceResult.Skipped) { NodeId = group.Id });
                 foreach (var child in group.Children)
                 {
                     Skip(child, ChildPath(path, child), trace);

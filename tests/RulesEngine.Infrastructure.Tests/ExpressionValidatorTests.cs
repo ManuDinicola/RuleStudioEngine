@@ -49,7 +49,8 @@ public sealed class ExpressionValidatorTests : IDisposable
         AssertSingleError(
             Rule("e", null, "no.such-rule"),
             "e.rule",
-            "unknown rule 'no.such-rule'");
+            "unknown rule 'no.such-rule'",
+            ValidationCodes.RuleUnknown);
 
     [Fact]
     public void Invalid_parameters_are_reported_one_by_one()
@@ -63,7 +64,8 @@ public sealed class ExpressionValidatorTests : IDisposable
 
     [Fact]
     public void Missing_parameters_are_an_error() =>
-        AssertSingleError(Age("e", null, null), "e.parameters", "parameters are required");
+        AssertSingleError(
+            Age("e", null, null), "e.parameters", "parameters are required", ValidationCodes.ParametersInvalid);
 
     [Theory]
     [InlineData(LogicalOperator.And, 0, "'and' needs at least 2 children but has 0")]
@@ -79,7 +81,11 @@ public sealed class ExpressionValidatorTests : IDisposable
         NodeDefinition[] children =
             [.. Enumerable.Range(0, count).Select(i => Guarantor($"e.children[{i}]", i))];
 
-        AssertSingleError(Group("e", null, op, children), "e.children", message);
+        AssertSingleError(
+            Group("e", null, op, children),
+            "e.children",
+            message,
+            op == LogicalOperator.Not ? ValidationCodes.NotSingleInput : ValidationCodes.GateMinInputs);
     }
 
     [Fact]
@@ -199,9 +205,107 @@ public sealed class ExpressionValidatorTests : IDisposable
 
         Assert.Null(validation.Root);
         Assert.Equal(
-            new ValidationError("e", "the expression has 201 nodes; the maximum is 200"),
+            new ValidationError("e", "the expression has 201 nodes; the maximum is 200")
+            {
+                Code = ValidationCodes.LimitsExceeded,
+            },
             Assert.Single(validation.Errors));
         Assert.Equal(0, binder.Calls);
+    }
+
+    [Fact]
+    public void Ids_are_copied_to_the_tree()
+    {
+        var validation = Validate(
+            Group("e", null, LogicalOperator.And, Guarantor("e.a", 10) with { Id = "n-a" }, Guarantor("e.b", 20))
+            with
+            { Id = "n-root" });
+
+        var root = Assert.IsType<GroupNode>(validation.Root);
+        Assert.Equal("n-root", root.Id);
+        Assert.Equal(["n-a", null], root.Children.Select(child => child.Id));
+    }
+
+    [Fact]
+    public void An_id_used_twice_anywhere_in_the_expression_is_an_error()
+    {
+        var validation = Validate(Group(
+            "e",
+            null,
+            LogicalOperator.And,
+            Guarantor("e.a", 10) with { Id = "x" },
+            Group("e.b", 20, LogicalOperator.Not, Guarantor("e.b.c", 10) with { Id = "x" }),
+            new UnreadableDefinition("e.d", 30) { Id = "x" }));
+
+        Assert.Null(validation.Root);
+        Assert.Equal(
+            [Duplicate("e.b.c.id"), Duplicate("e.d.id")],
+            validation.Errors);
+
+        static ValidationError Duplicate(string location) =>
+            new(location, "'x' is already used by another node")
+            {
+                Code = ValidationCodes.NodeIdDuplicate,
+                NodeId = "x",
+            };
+    }
+
+    [Fact]
+    public void Ids_differing_only_in_case_are_distinct() =>
+        Assert.Empty(Validate(Group(
+            "e",
+            null,
+            LogicalOperator.And,
+            Guarantor("e.a", 10) with { Id = "x" },
+            Guarantor("e.b", 20) with { Id = "X" })).Errors);
+
+    [Fact]
+    public void Every_error_carries_its_code_and_the_id_of_its_node()
+    {
+        var validation = Validate(Group(
+            "e",
+            null,
+            LogicalOperator.And,
+            Rule("e.a", 10, "no.such-rule") with { Id = "n-unknown" },
+            Age("e.b", 20, """{ "minimumAge": -1 }""") with { Id = "n-age" },
+            Guarantor("e.c", null) with { Id = "n-no-order" },
+            Guarantor("e.d", 20) with { Id = "n-same-order" },
+            Group("e.f", 30, LogicalOperator.Not) with { Id = "n-not" },
+            Group("e.g", 40, LogicalOperator.Xor) with { Id = "n-xor" }));
+
+        Assert.Equal(
+            [
+                ("e.a.rule", ValidationCodes.RuleUnknown, "n-unknown"),
+                ("e.b.parameters", ValidationCodes.ParametersInvalid, "n-age"),
+                ("e.c.order", ValidationCodes.DefinitionInvalid, "n-no-order"),
+                ("e.d.order", ValidationCodes.DefinitionInvalid, "n-same-order"),
+                ("e.f.children", ValidationCodes.NotSingleInput, "n-not"),
+                ("e.g.children", ValidationCodes.GateMinInputs, "n-xor"),
+            ],
+            validation.Errors.Select(error => (error.Location, error.Code, error.NodeId!))
+                .OrderBy(error => error.Location, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void The_depth_error_carries_the_id_of_the_first_node_that_is_too_deep()
+    {
+        var root = Group("e", null, LogicalOperator.Not, Guarantor("e.c", 10) with { Id = "n-deep" })
+            with
+        { Id = "n-root" };
+
+        var error = Assert.Single(Validator().Validate(root, new ExpressionLimits(1, 200)).Errors);
+
+        Assert.Equal((ValidationCodes.LimitsExceeded, "n-deep"), (error.Code, error.NodeId));
+    }
+
+    [Fact]
+    public void The_node_limit_error_carries_the_id_of_the_root()
+    {
+        var root = Wide(3) with { Id = "n-root" };
+
+        var error = Assert.Single(Validator().Validate(root, new ExpressionLimits(10, 2)).Errors);
+
+        Assert.Equal((ValidationCodes.LimitsExceeded, "n-root"), (error.Code, error.NodeId));
     }
 
     private ExpressionValidator Validator() =>
@@ -249,11 +353,12 @@ public sealed class ExpressionValidatorTests : IDisposable
         }
     }
 
-    private void AssertSingleError(NodeDefinition root, string location, string message)
+    private void AssertSingleError(
+        NodeDefinition root, string location, string message, string code = ValidationCodes.DefinitionInvalid)
     {
         var validation = Validate(root);
 
         Assert.Null(validation.Root);
-        Assert.Equal(new ValidationError(location, message), Assert.Single(validation.Errors));
+        Assert.Equal(new ValidationError(location, message) { Code = code }, Assert.Single(validation.Errors));
     }
 }
