@@ -1,0 +1,59 @@
+using System.Reflection;
+using RulesEngine.Domain;
+
+namespace RulesEngine.Infrastructure;
+
+/// <summary>Finds rule classes and reports every invalid one.</summary>
+internal static class RuleScanner
+{
+    public static IReadOnlyList<ScannedRule> Scan(IEnumerable<Type> candidateTypes)
+    {
+        var rules = new List<ScannedRule>();
+        var errors = new List<string>();
+
+        foreach (var type in candidateTypes.Where(type => type.IsClass).Distinct())
+        {
+            var attribute = type.GetCustomAttribute<RuleAttribute>(inherit: false);
+            Type[] contracts = [.. type.GetInterfaces().Where(IsRuleContract)];
+
+            // Not a rule at all, or an abstract base shared by rules.
+            if (attribute is null && (contracts.Length == 0 || type.IsAbstract))
+            {
+                continue;
+            }
+
+            var problem = FindProblem(type, attribute, contracts);
+            if (problem is null)
+            {
+                rules.Add(new ScannedRule(type, attribute!, contracts[0]));
+            }
+            else
+            {
+                errors.Add($"{type.FullName} {problem}");
+            }
+        }
+
+        errors.AddRange(rules
+            .GroupBy(rule => rule.Attribute.Id, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1)
+            .Select(group => $"Rule id '{group.Key}' is used by more than one class: "
+                + string.Join(", ", group.Select(rule => rule.RuleType.FullName))));
+
+        return errors.Count == 0 ? rules : throw new RuleRegistrationException(errors);
+    }
+
+    private static string? FindProblem(Type type, RuleAttribute? attribute, Type[] contracts) =>
+        (attribute, contracts.Length) switch
+        {
+            (null, _) => "implements IRule<,> but has no [Rule] attribute.",
+            (_, 0) => "has a [Rule] attribute but does not implement IRule<,>.",
+            (_, > 1) => "implements IRule<,> more than once.",
+            _ when type.IsAbstract => "has a [Rule] attribute but is abstract.",
+            _ when type.ContainsGenericParameters => "has a [Rule] attribute but is an open generic class.",
+            _ when string.IsNullOrWhiteSpace(attribute.Id) => "has a blank rule id.",
+            _ => null,
+        };
+
+    private static bool IsRuleContract(Type type) =>
+        type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IRule<,>);
+}

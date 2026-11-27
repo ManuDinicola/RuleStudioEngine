@@ -10,6 +10,7 @@
     <Project Path="tests/RulesEngine.Api.Tests/RulesEngine.Api.Tests.csproj" />
     <Project Path="tests/RulesEngine.ArchitectureTests/RulesEngine.ArchitectureTests.csproj" />
     <Project Path="tests/RulesEngine.Domain.Tests/RulesEngine.Domain.Tests.csproj" />
+    <Project Path="tests/RulesEngine.Infrastructure.Tests/RulesEngine.Infrastructure.Tests.csproj" />
     <Project Path="tests/RulesEngine.Rules.Tests/RulesEngine.Rules.Tests.csproj" />
   </Folder>
 </Solution>

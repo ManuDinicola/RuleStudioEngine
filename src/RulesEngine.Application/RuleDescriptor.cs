@@ -1,0 +1,16 @@
+namespace RulesEngine.Application;
+
+/// <summary>A registered rule.</summary>
+/// <param name="Id">Stable id.</param>
+/// <param name="Description">What the rule checks.</param>
+/// <param name="RuleType">Class that implements the rule.</param>
+/// <param name="InputType">Type the context is bound to.</param>
+/// <param name="ParametersType">Type the parameters are bound to.</param>
+/// <param name="InvokeAsync">Runs the rule.</param>
+public sealed record RuleDescriptor(
+    string Id,
+    string Description,
+    Type RuleType,
+    Type InputType,
+    Type ParametersType,
+    RuleInvocation InvokeAsync);

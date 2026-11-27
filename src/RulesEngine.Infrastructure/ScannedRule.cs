@@ -1,0 +1,11 @@
+using RulesEngine.Domain;
+
+namespace RulesEngine.Infrastructure;
+
+/// <summary>A valid rule class found by the scan.</summary>
+internal sealed record ScannedRule(Type RuleType, RuleAttribute Attribute, Type Contract)
+{
+    public Type InputType => Contract.GetGenericArguments()[0];
+
+    public Type ParametersType => Contract.GetGenericArguments()[1];
+}
