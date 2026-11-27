@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace RulesEngine.Domain;
@@ -8,6 +9,8 @@ public sealed class ExpressionEvaluator
     private const string RootPath = "/";
 
     /// <summary>Evaluates <paramref name="root"/> depth-first, siblings in ascending order.</summary>
+    [SuppressMessage("Performance", "CA1822:Mark members as static",
+        Justification = "Instance member so the evaluator can be injected as a service.")]
     public async ValueTask<EvaluationResult> EvaluateAsync(
         Node root, EvaluationMode mode, IRuleInvoker invoker, CancellationToken ct)
     {
