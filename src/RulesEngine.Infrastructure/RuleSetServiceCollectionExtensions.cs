@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using RulesEngine.Application;
 
 namespace RulesEngine.Infrastructure;
 
@@ -7,8 +9,12 @@ namespace RulesEngine.Infrastructure;
 public static class RuleSetServiceCollectionExtensions
 {
     /// <summary>Registers everything needed to load rule sets from configuration files.</summary>
-    public static IServiceCollection AddRuleSets(this IServiceCollection services, IConfiguration configuration) =>
+    public static IServiceCollection AddRuleSets(this IServiceCollection services, IConfiguration configuration)
+    {
         services.AddRuleSetOptions(configuration);
+        services.TryAddSingleton<ExpressionValidator>();
+        return services;
+    }
 
     internal static IServiceCollection AddRuleSetOptions(
         this IServiceCollection services, IConfiguration configuration)

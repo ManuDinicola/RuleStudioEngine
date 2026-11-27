@@ -1,0 +1,177 @@
+using System.Globalization;
+using RulesEngine.Domain;
+
+namespace RulesEngine.Application;
+
+/// <summary>Validates an expression definition and builds its tree. Stateless and thread-safe.</summary>
+/// <param name="registry">The rules an expression may use.</param>
+/// <param name="binder">Binds the parameters of rule nodes.</param>
+public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder binder)
+{
+    /// <summary>Checks the whole definition and reports every problem together.</summary>
+    public ExpressionValidation Validate(NodeDefinition root, ExpressionLimits limits)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(limits);
+
+        var run = new Run(limits, []);
+
+        var nodeCount = Count(root);
+        if (nodeCount > limits.MaxNodes)
+        {
+            run.Errors.Add(new ValidationError(root.Location, string.Create(
+                CultureInfo.InvariantCulture,
+                $"the expression has {nodeCount} nodes; the maximum is {limits.MaxNodes}")));
+        }
+
+        // The root has no siblings, so its order means nothing.
+        var tree = Build(root, order: 0, depth: 1, run);
+
+        return new ExpressionValidation(run.Errors.Count == 0 ? tree : null, run.Errors);
+    }
+
+    // Iterative, so that counting never depends on how deep the definition is.
+    private static int Count(NodeDefinition root)
+    {
+        var count = 0;
+        var pending = new Stack<NodeDefinition>([root]);
+        while (pending.TryPop(out var node))
+        {
+            count++;
+            if (node is GroupDefinition { Children: { } children })
+            {
+                foreach (var child in children)
+                {
+                    pending.Push(child);
+                }
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>Returns null when the node, or anything below it, cannot be built.</summary>
+    private Node? Build(NodeDefinition definition, int order, int depth, Run run)
+    {
+        if (depth > run.Limits.MaxDepth)
+        {
+            if (!run.DepthReported)
+            {
+                run.DepthReported = true;
+                run.Errors.Add(new ValidationError(definition.Location, string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"the expression is deeper than the maximum depth of {run.Limits.MaxDepth}")));
+            }
+
+            return null;
+        }
+
+        return definition switch
+        {
+            RuleDefinition rule => BuildRule(rule, order, run),
+            GroupDefinition group => BuildGroup(group, order, depth, run),
+            _ => null,
+        };
+    }
+
+    private RuleNode? BuildRule(RuleDefinition definition, int order, Run run)
+    {
+        if (definition.RuleId is null)
+        {
+            return null;
+        }
+
+        if (!registry.TryGet(definition.RuleId, out var rule))
+        {
+            run.Errors.Add(new ValidationError(
+                $"{definition.Location}.rule", $"unknown rule '{definition.RuleId}'"));
+            return null;
+        }
+
+        var binding = binder.Bind(rule, definition.Parameters);
+        run.Errors.AddRange(binding.Errors.Select(
+            message => new ValidationError($"{definition.Location}.parameters", message)));
+
+        return binding.Value is { } parameters ? new RuleNode(order, rule.Id, parameters) : null;
+    }
+
+    private GroupNode? BuildGroup(GroupDefinition definition, int order, int depth, Run run)
+    {
+        if (definition.Children is not { } children)
+        {
+            return null;
+        }
+
+        var buildable = CheckChildCount(definition, children.Count, run) & CheckOrders(children, run);
+
+        var nodes = new List<Node>(children.Count);
+        foreach (var child in children)
+        {
+            // Every child is visited, so that all errors below it are reported too.
+            if (Build(child, child.Order ?? 0, depth + 1, run) is { } node)
+            {
+                nodes.Add(node);
+            }
+        }
+
+        return buildable && nodes.Count == children.Count ? new GroupNode(order, definition.Operator, nodes) : null;
+    }
+
+    private static bool CheckChildCount(GroupDefinition definition, int count, Run run)
+    {
+        var isNot = definition.Operator == LogicalOperator.Not;
+        if (isNot ? count == 1 : count >= 2)
+        {
+            return true;
+        }
+
+        var name = definition.Operator switch
+        {
+            LogicalOperator.And => "and",
+            LogicalOperator.Or => "or",
+            LogicalOperator.Xor => "xor",
+            _ => "not",
+        };
+        var needed = isNot ? "exactly 1 child" : "at least 2 children";
+        run.Errors.Add(new ValidationError(
+            $"{definition.Location}.children",
+            string.Create(CultureInfo.InvariantCulture, $"'{name}' needs {needed} but has {count}")));
+        return false;
+    }
+
+    private static bool CheckOrders(IReadOnlyList<NodeDefinition> children, Run run)
+    {
+        var used = new HashSet<int>();
+        var valid = true;
+
+        foreach (var child in children)
+        {
+            if (child.Order is not { } order)
+            {
+                valid = false;
+                if (!child.OrderIsUnreadable)
+                {
+                    run.Errors.Add(new ValidationError($"{child.Location}.order", "is required"));
+                }
+            }
+            else if (!used.Add(order))
+            {
+                valid = false;
+                run.Errors.Add(new ValidationError(
+                    $"{child.Location}.order",
+                    string.Create(CultureInfo.InvariantCulture, $"{order} is already used by a sibling")));
+            }
+        }
+
+        return valid;
+    }
+
+    private sealed class Run(ExpressionLimits limits, List<ValidationError> errors)
+    {
+        public ExpressionLimits Limits { get; } = limits;
+
+        public List<ValidationError> Errors { get; } = errors;
+
+        public bool DepthReported { get; set; }
+    }
+}
