@@ -10,6 +10,7 @@ builder.Services.AddRuleSets(builder.Configuration);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<UnexpectedErrorHandler>();
 builder.Services.AddSingleton<RuleErrorMetrics>();
+builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
@@ -21,5 +22,9 @@ app.UseExceptionHandler();
 // One group, so that authentication can be added to every endpoint with RequireAuthorization().
 var api = app.MapGroup("/api/v1");
 api.MapEvaluations();
+api.MapRules();
+api.MapRuleSets();
+
+app.MapOpenApi();
 
 app.Run();

@@ -1,0 +1,79 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using RulesEngine.Application;
+using RulesEngine.Infrastructure;
+
+namespace RulesEngine.Api;
+
+/// <summary>The <c>/rulesets</c> endpoints.</summary>
+internal static class RuleSetEndpoints
+{
+    public static void MapRuleSets(this IEndpointRouteBuilder api)
+    {
+        api.MapGet("/rulesets", List).Produces<RuleSetSummaryResponse[]>();
+
+        api.MapGet("/rulesets/{id}", Get)
+            .Produces<RuleSetDefinitionDocument>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        api.MapPost("/rulesets/validate", ValidateAsync)
+            .DocumentsBody<RuleSetDefinitionDocument>()
+            .Produces<ValidationResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status415UnsupportedMediaType);
+    }
+
+    private static IResult List(IRuleSetProvider ruleSets) =>
+        Results.Ok(ruleSets.RuleSets
+            .GroupBy(ruleSet => ruleSet.Id, StringComparer.Ordinal)
+            .Select(group =>
+            {
+                int[] versions = [.. group.Select(ruleSet => ruleSet.Version).Order()];
+                return new RuleSetSummaryResponse(group.Key, versions[^1], versions);
+            })
+            .ToArray());
+
+    // The version is bound as text, so that a bad value gets this API's problem details.
+    private static IResult Get(
+        string id, [FromQuery(Name = "version")] string[]? version, IRuleSetProvider ruleSets)
+    {
+        int? requested = null;
+        if (version is { Length: > 0 })
+        {
+            if (version.Length != 1
+                || !int.TryParse(version[0], NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                || number < 1)
+            {
+                return ApiProblems.RequestInvalid(
+                    [new ValidationError("version", "must be a whole number of at least 1")]);
+            }
+
+            requested = number;
+        }
+
+        return ruleSets.TryGetDefinition(id, requested, out JsonElement definition)
+            ? Results.Ok(definition)
+            : ApiProblems.RuleSetNotFound();
+    }
+
+    private static async Task<IResult> ValidateAsync(
+        HttpRequest http,
+        IRuleSetDefinitionValidator validator,
+        IOptions<RulesEngineOptions> options,
+        CancellationToken ct)
+    {
+        var settings = options.Value;
+        var body = await RequestBody.ReadObjectAsync(http, settings.MaxRequestBodyBytes, ct).ConfigureAwait(false);
+        if (body.Problem is { } problem)
+        {
+            return problem;
+        }
+
+        var errors = validator.Validate(body.Json, new ExpressionLimits(settings.MaxDepth, settings.MaxNodes));
+        return Results.Ok(new ValidationResponse(errors.Count == 0, errors));
+    }
+}

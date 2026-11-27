@@ -17,6 +17,10 @@ public static class RuleSetServiceCollectionExtensions
         services.TryAddSingleton<ExpressionEvaluator>();
         services.TryAddSingleton<EvaluateDecision>();
         services.TryAddSingleton<IExpressionReader, JsonExpressionReader>();
+        services.TryAddSingleton<JsonRuleSetDefinitionValidator>();
+        services.TryAddSingleton<IRuleSetDefinitionValidator>(
+            provider => provider.GetRequiredService<JsonRuleSetDefinitionValidator>());
+        services.TryAddSingleton<IRuleSchemaProvider, JsonRuleSchemaProvider>();
         services.TryAddSingleton<RuleSetLocation>();
         services.TryAddSingleton<IRuleSetLoader, RuleSetLoader>();
         services.TryAddSingleton<RuleSetStore>();

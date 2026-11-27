@@ -11,7 +11,16 @@ internal static class EvaluationEndpoints
 {
     private const string LogCategory = "RulesEngine.Api.Evaluations";
 
-    public static void MapEvaluations(this IEndpointRouteBuilder api) => api.MapPost("/evaluations", EvaluateAsync);
+    public static void MapEvaluations(this IEndpointRouteBuilder api) =>
+        api.MapPost("/evaluations", EvaluateAsync)
+            .DocumentsBody<EvaluationRequestDocument>()
+            .Produces<EvaluationResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
+            .ProducesProblem(StatusCodes.Status415UnsupportedMediaType)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status500InternalServerError);
 
     private static async Task<IResult> EvaluateAsync(
         HttpRequest http,

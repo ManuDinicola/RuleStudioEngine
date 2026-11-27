@@ -28,17 +28,10 @@ internal static class RuleSetDocumentReader
             return null;
         }
 
-        var errorCount = errors.Count;
         try
         {
             using var document = JsonDocument.Parse(utf8, ParserOptions);
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                errors.Add(new ValidationError("", "must be a JSON object"));
-                return null;
-            }
-
-            return ReadRoot(document.RootElement, reader, errors);
+            return Read(document.RootElement, reader, errors);
         }
         catch (JsonException exception)
         {
@@ -46,6 +39,22 @@ internal static class RuleSetDocumentReader
                 CultureInfo.InvariantCulture,
                 $"is not valid JSON (line {exception.LineNumber + 1}, position {exception.BytePositionInLine + 1})")));
             return null;
+        }
+    }
+
+    /// <summary>Reads a parsed definition. Returns null, with an error, when it cannot be read at all.</summary>
+    public static RuleSetDocument? Read(JsonElement root, IExpressionReader reader, List<ValidationError> errors)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new ValidationError("", "must be a JSON object"));
+            return null;
+        }
+
+        var errorCount = errors.Count;
+        try
+        {
+            return ReadRoot(root, reader, errors);
         }
         catch (InvalidOperationException)
         {

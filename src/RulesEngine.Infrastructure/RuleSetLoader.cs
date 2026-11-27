@@ -9,7 +9,7 @@ namespace RulesEngine.Infrastructure;
 internal sealed class RuleSetLoader(
     RuleSetLocation location,
     IExpressionReader reader,
-    ExpressionValidator validator,
+    JsonRuleSetDefinitionValidator validator,
     IOptions<RulesEngineOptions> options) : IRuleSetLoader
 {
     public RuleSetLoad Load()
@@ -80,17 +80,9 @@ internal sealed class RuleSetLoader(
         var document = RuleSetDocumentReader.Read(content, reader, problems);
         Node? root = null;
 
-        if (document?.Expression is { } expression)
+        if (document is not null)
         {
-            var validation = validator.Validate(expression, limits);
-            if (validation.IsOverNodeLimit)
-            {
-                problems.RemoveAll(
-                    problem => problem.Location.StartsWith("expression", StringComparison.Ordinal));
-            }
-
-            problems.AddRange(validation.Errors);
-            root = validation.Root;
+            root = validator.ValidateExpression(document, limits, problems);
         }
 
         // Checked even for an otherwise invalid file, so that all errors appear at once.
