@@ -18,6 +18,11 @@ public static class RuleSetServiceCollectionExtensions
         services.TryAddSingleton<IRuleSetLoader, RuleSetLoader>();
         services.TryAddSingleton<RuleSetStore>();
         services.TryAddSingleton<IRuleSetProvider>(provider => provider.GetRequiredService<RuleSetStore>());
+        services.AddMetrics();
+        services.TryAddSingleton<RuleSetMetrics>();
+
+        // Order matters: the watcher starts watching before the first load.
+        services.AddHostedService<RuleSetWatcher>();
         services.AddHostedService<RuleSetStartupService>();
         return services;
     }

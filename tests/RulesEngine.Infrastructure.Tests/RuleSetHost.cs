@@ -9,7 +9,11 @@ namespace RulesEngine.Infrastructure.Tests;
 /// <summary>Builds a real host that loads rule sets with the sample rules.</summary>
 internal static class RuleSetHost
 {
-    public static IHost Build(string ruleSetsPath, ListLoggerProvider logs, string? contentRoot = null)
+    public static IHost Build(
+        string ruleSetsPath,
+        ListLoggerProvider logs,
+        string? contentRoot = null,
+        Action<IServiceCollection>? configure = null)
     {
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings
         {
@@ -21,6 +25,7 @@ internal static class RuleSetHost
         builder.Services.AddMetrics();
         builder.Services.AddRules(typeof(MinimumAgeRule).Assembly);
         builder.Services.AddRuleSets(builder.Configuration);
+        configure?.Invoke(builder.Services);
         return builder.Build();
     }
 }
