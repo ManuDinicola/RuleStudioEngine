@@ -1,8 +1,5 @@
-using System.Collections.Concurrent;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using RulesEngine.Application;
 using RulesEngine.Infrastructure;
 
@@ -50,47 +47,17 @@ public sealed class StartupTests
         try
         {
             File.WriteAllText(Path.Combine(folder.FullName, "bad.v1.json"), content);
-            using var logs = new CapturedLogs();
-            using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            {
-                builder.UseSetting("RulesEngine:RuleSetsPath", folder.FullName);
-                builder.ConfigureLogging(logging => logging.AddProvider(logs));
-            });
+            using var api = new TestApi().With("RuleSetsPath", folder.FullName);
 
-            Assert.Throws<RuleSetLoadException>(() => factory.CreateClient());
+            Assert.Throws<RuleSetLoadException>(() => api.StartClient());
 
-            Assert.Contains(logs.Messages, message =>
-                message.Contains("bad.v1.json", StringComparison.Ordinal)
-                && message.Contains(expected, StringComparison.Ordinal));
+            Assert.Contains(api.Logs.Entries, entry =>
+                entry.Message.Contains("bad.v1.json", StringComparison.Ordinal)
+                && entry.Message.Contains(expected, StringComparison.Ordinal));
         }
         finally
         {
             folder.Delete(recursive: true);
-        }
-    }
-
-    private sealed class CapturedLogs : ILoggerProvider, ILogger
-    {
-        private readonly ConcurrentQueue<string> _messages = new();
-
-        public IEnumerable<string> Messages => _messages;
-
-        public ILogger CreateLogger(string categoryName) => this;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter) => _messages.Enqueue(formatter(state, exception));
-
-        public void Dispose()
-        {
         }
     }
 }
