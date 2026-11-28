@@ -337,7 +337,8 @@ describe('the JSON tab', () => {
         await user.click(tab(/JSON/));
         await user.click(button('Import'));
         const dialog = screen.getByRole('dialog', { name: 'Import a graph' });
-        fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: text } });
+        const box = await within(dialog).findByRole('textbox', { name: 'JSON to import' });
+        fireEvent.change(box, { target: { value: text } });
         await user.click(within(dialog).getByRole('button', { name: 'Replace graph' }));
     }
 

@@ -1,5 +1,6 @@
 import type { CanvasEdge, CanvasNode, NodeUpdate } from '@/canvas/flow';
 import type { Graph } from '@/canvas/types';
+import { strings } from '@/strings';
 import { canConnect } from './rules';
 import type { Selection } from './store';
 
@@ -12,6 +13,15 @@ export interface Connecting {
 export type Sizes = Record<string, { width: number; height: number }>;
 
 export const greyedClass = 'opacity-35 grayscale';
+
+/** What a screen reader says for a node, with what it did in a test run. */
+function label(name: string | undefined, result: CanvasNode['data']['result']): string | undefined {
+    if (!result) {
+        return name;
+    }
+    const outcome = strings.testRun.outcomes[result.result] ?? result.result;
+    return `${name ?? ''}. ${result.reason ? `${outcome}: ${result.reason}` : outcome}`;
+}
 
 /** The nodes the line that is being drawn may not end at (SPEC 2 section 6.3). */
 export function invalidTargets(graph: Graph, { nodeId, handleType }: Connecting): Set<string> {
@@ -46,7 +56,7 @@ export function decorate(
             ...node,
             data: { ...node.data, errors: errors.get(node.id), update: updates.get(node.id) },
             selected: selection.nodeIds.includes(node.id),
-            ariaLabel: names.get(node.id),
+            ariaLabel: label(names.get(node.id), node.data.result),
             // The decision cannot be deleted.
             deletable: node.type !== 'decision',
             measured: sizes[node.id],

@@ -24,6 +24,9 @@ export default defineConfig({
         // The Studio host serves the build. The folder is not committed.
         outDir: '../RuleStudio.Api/wwwroot',
         emptyOutDir: true,
+        // Monaco's chunks, which are loaded only when a JSON editor is shown, are up to 4 MB. The entry chunk
+        // should stay below Vite's usual 500 kB.
+        chunkSizeWarningLimit: 4100,
     },
     test: {
         environment: 'jsdom',

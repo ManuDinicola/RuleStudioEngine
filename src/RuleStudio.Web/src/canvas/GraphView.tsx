@@ -49,6 +49,9 @@ export function GraphView({
             aria-label={strings.canvas.label}
             className={cn(
                 'bg-slate-50 [--xy-edge-stroke-width:1.5] [--xy-edge-stroke:#94a3b8]',
+                // The reason of a test result lies above the other nodes.
+                overlay &&
+                    '[&_.react-flow\\_\\_node:focus]:!z-[2000] [&_.react-flow\\_\\_node:hover]:!z-[2000]',
                 className,
             )}
             nodes={nodes}

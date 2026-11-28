@@ -34,6 +34,7 @@ import { canConnect } from './rules';
 import { SaveActions } from './SaveActions';
 import { useShortcuts } from './shortcuts';
 import { createEditorStore, type EditorStore } from './store';
+import { useTestRun } from './test-run/useTestRun';
 import { useDraftSaving } from './useDraftSaving';
 import { useValidation } from './useValidation';
 
@@ -150,6 +151,7 @@ function Workspace({
         }
     }
 
+    const testRun = useTestRun(ruleSetId, graph);
     const saving = useDraftSaving(ruleSetId, store, initialEtag, fit);
     useShortcuts(store, saving.saveNow);
 
@@ -364,6 +366,7 @@ function Workspace({
                             graph={graph}
                             catalog={catalog}
                             title={title}
+                            overlay={testRun.overlay}
                             className="[--xy-edge-stroke-selected:#2563eb] [&_.react-flow\_\_handle]:!size-3 [&_.react-flow\_\_handle.valid]:!bg-green-600 [&_.react-flow\_\_node:focus-visible]:!outline-2 [&_.react-flow\_\_node:focus-visible]:!outline-offset-4 [&_.react-flow\_\_node:focus-visible]:!outline-blue-600 [&_.react-flow\_\_node:focus-visible]:!outline-solid"
                             decorate={(drawn) =>
                                 decorate(drawn, selection, sizes, greyed, names, errors, updates)
@@ -419,6 +422,7 @@ function Workspace({
                     validation={validation}
                     names={names}
                     onShow={show}
+                    testRun={testRun}
                     onImport={(imported) => {
                         store.getState().replace(imported);
                         fit();

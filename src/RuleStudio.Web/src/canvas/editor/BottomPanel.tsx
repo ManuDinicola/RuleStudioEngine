@@ -4,11 +4,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { strings } from '@/strings';
 import { JsonPanel } from './JsonPanel';
 import { ProblemsPanel } from './ProblemsPanel';
+import { TestRunPanel } from './test-run/TestRunPanel';
+import type { TestRun } from './test-run/useTestRun';
 import type { Validation } from './useValidation';
 
 const text = strings.tabs;
 
-/** The tabs below the canvas: formula, problems and JSON (SPEC 2 section 6.1). */
+/** The tabs below the canvas: formula, problems, test run and JSON (SPEC 2 section 6.1). */
 export function BottomPanel({
     ruleSetId,
     graph,
@@ -17,6 +19,7 @@ export function BottomPanel({
     names,
     onShow,
     onImport,
+    testRun,
 }: {
     ruleSetId: string;
     graph: Graph;
@@ -25,6 +28,7 @@ export function BottomPanel({
     names: ReadonlyMap<string, string>;
     onShow: (nodeId: string) => void;
     onImport: (graph: Graph) => void;
+    testRun: TestRun;
 }) {
     return (
         <Tabs defaultValue="formula" className="gap-0 border-t">
@@ -33,6 +37,7 @@ export function BottomPanel({
                 <TabsTrigger value="problems">
                     {text.problems(validation.problems?.length)}
                 </TabsTrigger>
+                <TabsTrigger value="testRun">{text.testRun}</TabsTrigger>
                 <TabsTrigger value="json">{text.json}</TabsTrigger>
             </TabsList>
             <TabsContent value="formula" className="[&>section]:border-t-0">
@@ -40,6 +45,14 @@ export function BottomPanel({
             </TabsContent>
             <TabsContent value="problems" className="max-h-64 overflow-auto px-4 py-3">
                 <ProblemsPanel validation={validation} names={names} onShow={onShow} />
+            </TabsContent>
+            <TabsContent value="testRun" className="max-h-96 overflow-auto px-4 py-3">
+                <TestRunPanel
+                    ruleSetId={ruleSetId}
+                    testRun={testRun}
+                    names={names}
+                    onShow={onShow}
+                />
             </TabsContent>
             <TabsContent value="json" className="px-4 py-3">
                 <JsonPanel ruleSetId={ruleSetId} graph={graph} onImport={onImport} />

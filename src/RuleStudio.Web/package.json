@@ -16,6 +16,7 @@
     "gen:api": "openapi-typescript openapi.json -o src/api/schema.d.ts && prettier --write --log-level warn src/api/schema.d.ts"
   },
   "dependencies": {
+    "@monaco-editor/react": "4.7.0",
     "@rjsf/core": "6.11.1",
     "@rjsf/shadcn": "6.11.1",
     "@rjsf/utils": "6.11.1",
@@ -25,6 +26,7 @@
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.83.0",
+    "monaco-editor": "0.58.0",
     "openapi-fetch": "0.17.0",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
