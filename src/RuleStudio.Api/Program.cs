@@ -2,9 +2,11 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using RuleStudio.Api;
+using RuleStudio.Api.Audit;
 using RuleStudio.Api.Auth;
 using RuleStudio.Api.Catalog;
 using RuleStudio.Api.Conditions;
+using RuleStudio.Api.ImportExport;
 using RuleStudio.Api.Me;
 using RuleStudio.Api.OpenApi;
 using RuleStudio.Api.Publishing;
@@ -17,6 +19,7 @@ using RuleStudio.Application;
 using RuleStudio.Application.Publishing;
 using RuleStudio.Infrastructure.Conditions;
 using RuleStudio.Infrastructure.Engine;
+using RuleStudio.Infrastructure.ImportExport;
 using RuleStudio.Infrastructure.Persistence;
 using RuleStudio.Infrastructure.Publishing;
 using RuleStudio.Infrastructure.RuleSets;
@@ -46,6 +49,7 @@ builder.Services.AddRuleSets();
 builder.Services.AddConditions();
 builder.Services.AddTesting();
 builder.Services.AddPublishing();
+builder.Services.AddImportExport();
 builder.Services.AddScoped(services =>
 {
     var options = services.GetRequiredService<IOptions<StudioOptions>>().Value;
@@ -88,6 +92,8 @@ api.MapValidation();
 api.MapTestRuns();
 api.MapTestCases();
 api.MapPublishing();
+api.MapImportExport();
+api.MapAudit();
 
 app.MapAuth();
 app.MapOpenApi().AllowAnonymous();

@@ -148,6 +148,44 @@ internal static class JsonInput
         return null;
     }
 
+    /// <summary>
+    /// Whether a parsed value has, at any depth, a number that cannot be stored (see <see cref="ContentProblem"/>).
+    /// Walks without recursion and checks nothing else.
+    /// </summary>
+    public static bool HasUnstorableNumber(JsonElement root)
+    {
+        var pending = new Stack<JsonElement>([root]);
+        while (pending.TryPop(out var element))
+        {
+            switch (element.ValueKind)
+            {
+                case JsonValueKind.Object:
+                    foreach (var property in element.EnumerateObject())
+                    {
+                        pending.Push(property.Value);
+                    }
+
+                    break;
+                case JsonValueKind.Array:
+                    foreach (var item in element.EnumerateArray())
+                    {
+                        pending.Push(item);
+                    }
+
+                    break;
+                case JsonValueKind.Number:
+                    if (!IsStorableNumber(element.GetRawText()))
+                    {
+                        return true;
+                    }
+
+                    break;
+            }
+        }
+
+        return false;
+    }
+
     // Counted on the number written without an exponent, which is how jsonb gives it back: so a stored number passes
     // again.
     private static bool IsStorableNumber(string number)

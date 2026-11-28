@@ -258,6 +258,114 @@
         }
       }
     },
+    "/api/v1/audit": {
+      "get": {
+        "tags": [
+          "AuditEndpoints"
+        ],
+        "summary": "The audit events that match, newest first, a page at a time.",
+        "operationId": "ListAuditEvents",
+        "parameters": [
+          {
+            "name": "entityType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/catalog/code-rules": {
       "get": {
         "tags": [
@@ -2543,10 +2651,283 @@
           }
         }
       }
+    },
+    "/api/v1/rule-sets/import": {
+      "post": {
+        "tags": [
+          "ImportExportEndpoints"
+        ],
+        "summary": "Creates a rule set with a draft from a SPEC 1 definition.",
+        "operationId": "ImportRuleSet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleSetDetailResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rule-sets/{id}/export": {
+      "get": {
+        "tags": [
+          "ImportExportEndpoints"
+        ],
+        "summary": "A version as a SPEC 1 definition, conditions inline; without a number, the active one.",
+        "operationId": "ExportRuleSet",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleSetExport"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AuditItem": {
+        "required": [
+          "id",
+          "occurredAt",
+          "actor",
+          "action",
+          "entityType",
+          "entityId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Number of the event; later events have higher ones.",
+            "format": "int64"
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "When it happened.",
+            "format": "date-time"
+          },
+          "actor": {
+            "type": "string",
+            "description": "Who did it."
+          },
+          "action": {
+            "type": "string",
+            "description": "What was done, such as \u0060Published\u0060."
+          },
+          "entityType": {
+            "type": "string",
+            "description": "\u0060RuleSet\u0060, \u0060Condition\u0060 or \u0060TestCase\u0060."
+          },
+          "entityId": {
+            "type": "string",
+            "description": "The entity."
+          },
+          "entityVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The version it was about, if any.",
+            "format": "int32"
+          },
+          "details": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "More about it, such as a comment. Never context data.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          }
+        },
+        "description": "One audit event."
+      },
+      "AuditPage": {
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditItem"
+            },
+            "description": "The events of the page."
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many events match, on all pages.",
+            "format": "int32"
+          },
+          "page": {
+            "type": "integer",
+            "description": "The page, from 1.",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Events per page.",
+            "format": "int32"
+          }
+        },
+        "description": "A page of audit events, newest first."
+      },
       "CanvasGraph": {
         "required": [
           "schemaVersion",
@@ -3058,6 +3439,43 @@
         },
         "description": "A point on the canvas."
       },
+      "ImportRequest": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "definition"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Id of the new rule set, a slug."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display name."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional description."
+          },
+          "definition": {
+            "description": "A SPEC 1 rule-set definition (ExpressionImporter). Its own \u0060id\u0060, \u0060version\u0060 and\r\n\u0060description\u0060 are not used.",
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        },
+        "description": "A rule set to import, as the caller sent it: any member may be missing."
+      },
       "JsonElement": {},
       "MeResponse": {
         "required": [
@@ -3440,6 +3858,47 @@
             }
           }
         }
+      },
+      "RuleSetExport": {
+        "required": [
+          "id",
+          "version",
+          "contextSchema",
+          "evaluationMode",
+          "expression"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Rule set id."
+          },
+          "version": {
+            "type": "integer",
+            "description": "Version number.",
+            "format": "int32"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The rule set\u0027s description; left out without one, as the engine accepts no null."
+          },
+          "contextSchema": {
+            "type": "string",
+            "description": "Id of the context schema."
+          },
+          "evaluationMode": {
+            "type": "string",
+            "description": "\u0060ShortCircuit\u0060 or \u0060Full\u0060."
+          },
+          "expression": {
+            "description": "The expression in the engine format.",
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        },
+        "description": "One version as a SPEC 1 rule-set definition, with its conditions inline."
       },
       "RuleSetListItem": {
         "required": [
@@ -3869,6 +4328,9 @@
       "name": "TestRunEndpoints"
     },
     {
+      "name": "AuditEndpoints"
+    },
+    {
       "name": "CatalogEndpoints"
     },
     {
@@ -3882,6 +4344,9 @@
     },
     {
       "name": "PublishingEndpoints"
+    },
+    {
+      "name": "ImportExportEndpoints"
     }
   ]
 }
