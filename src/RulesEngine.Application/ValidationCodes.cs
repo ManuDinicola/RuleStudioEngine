@@ -26,4 +26,15 @@ public static class ValidationCodes
 
     /// <summary>A 'not' node does not have exactly one child.</summary>
     public const string NotSingleInput = "not-single-input";
+
+    /// <summary>
+    /// A condition clause names a field that the context schema does not have, or one that a condition cannot use.
+    /// </summary>
+    public const string ConditionFieldUnknown = "condition-field-unknown";
+
+    /// <summary>A condition clause uses an operator that does not exist or does not fit the field type.</summary>
+    public const string ConditionOperatorInvalid = "condition-operator-invalid";
+
+    /// <summary>The value of a condition clause is missing, not allowed or does not fit the operator.</summary>
+    public const string ConditionValueInvalid = "condition-value-invalid";
 }

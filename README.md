@@ -176,14 +176,51 @@ inside the file count. Only `*.json` files are read, and names starting with a d
 - A definition is `{ "id", "version", "description"?, "evaluationMode"?, "contextSchema", "expression" }`.
 - `contextSchema` is required and names a [context schema](#context-schemas). Every rule of the expression must read
   that schema's record, otherwise the error is `rule-input-mismatch`.
-- A node is `{ "kind": "rule", "order", "rule", "parameters" }` or `{ "kind": "and" | "or" | "xor" | "not", "order",
-  "children" }`. `xor` means exactly one child is true.
+- A node is `{ "kind": "rule", "order", "rule", "parameters" }`, `{ "kind": "condition", "order", "condition" }` or
+  `{ "kind": "and" | "or" | "xor" | "not", "order", "children" }`. `xor` means exactly one child is true. See
+  [Conditions](#conditions).
 - `order` is required on every node except the root and unique among siblings. The root is depth 1.
 - Any node may have an `id`: a non-empty string of at most 64 characters, unique within the expression (case matters).
   The trace returns it as `nodeId`, and so do the errors about that node and the `rule-failed` problem. Without an
   `id` there is no `nodeId` member.
 - Unknown fields are errors. `evaluationMode` is `ShortCircuit` (default) or `Full`.
 - Check a definition without deploying it: `POST /api/v1/rulesets/validate`.
+
+### Conditions
+
+A condition is a no-code rule, usually written in Rule Studio and inlined at publish:
+
+```json
+{ "kind": "condition", "id": "n-adult", "order": 10, "condition": {
+    "id": "applicant.is-adult", "version": 2, "match": "all",
+    "clauses": [ { "field": "applicant.age", "operator": "gte", "value": 18 } ] } }
+```
+
+- `id` is a slug (`^[a-z0-9]+([.-][a-z0-9]+)*$`), `version` is 1 or more, `match` is `all` or `any`, and there are 1
+  to 20 clauses. The trace names the node `applicant.is-adult@2`.
+- `field` is a dot path into the context schema; segments match without regard to case. Arrays, dictionaries,
+  polymorphic types and objects that are never null are not fields (`condition-field-unknown`).
+- Operators by field type (anything else is `condition-operator-invalid`):
+
+| Field (JSON schema) | Operators | Value |
+|---|---|---|
+| `integer`, `number` | `eq`, `neq`, `lt`, `lte`, `gt`, `gte` / `between` / `in`, `notIn` | number / `[min, max]` / non-empty array |
+| `string` | `eq`, `neq`, `startsWith`, `endsWith`, `contains` / `in`, `notIn` | string / non-empty array |
+| `string` with `enum` | `eq`, `neq` / `in`, `notIn` | an enum name / non-empty array of them |
+| `string`, format `date` | `before`, `after`, `onOrBefore`, `onOrAfter` / `between` | `YYYY-MM-DD` / `[from, to]` |
+| `string`, format `date-time` | as `date` | ISO 8601 with an offset |
+| `boolean` | `isTrue`, `isFalse` | none |
+| nullable or optional, or below such an object | `isNull`, `isNotNull` | none |
+
+- A value that does not fit is `condition-value-invalid`: a number outside the `decimal` range, `min` above `max`,
+  a name outside the enum, a value given to an operator that takes none.
+- Strings and enum names compare ordinally without regard to case; numbers compare as `decimal`; date-times compare
+  as instants. A context date-time without an offset is read as UTC.
+- A null or absent value, or a null object above it, makes `isNull` true, `isNotNull` false and every other operator
+  false. So does a context number outside the `decimal` range.
+- The reason reads `applicant.age = 16, expected >= 18`; a missing value reads `applicant.age is absent`. `any`
+  lists every clause and a false `all` lists the failing ones, separated by `; `. Reasons quote the context, like rule
+  reasons, and are never logged.
 
 **Startup.** Any invalid file, a missing folder or a folder without rule-set files stops the service. Each problem is
 logged with the file name.
@@ -249,6 +286,9 @@ The errors of `request-invalid`, `expression-invalid` and the validate endpoint 
 | `gate-min-inputs` | `and`, `or` or `xor` has fewer than 2 children |
 | `not-single-input` | `not` does not have exactly 1 child |
 | `node-id-duplicate` | Two nodes have the same `id` |
+| `condition-field-unknown` | A clause names a field the context schema does not have, or one a condition cannot use |
+| `condition-operator-invalid` | A clause's operator does not exist or does not fit the field |
+| `condition-value-invalid` | A clause's value is missing, not allowed or does not fit the operator |
 | `definition-invalid` | Any other problem |
 
 Behaviour beyond the specification, or departing from it:

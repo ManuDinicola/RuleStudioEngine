@@ -3,19 +3,26 @@ using RulesEngine.Domain;
 
 namespace RulesEngine.Application;
 
-/// <summary>Validates an expression definition and builds its tree. Stateless and thread-safe.</summary>
+/// <summary>
+/// Validates an expression definition and builds its tree. Thread-safe; it keeps the fields of each context schema
+/// it has seen.
+/// </summary>
 /// <param name="registry">The rules an expression may use.</param>
 /// <param name="binder">Binds the parameters of rule nodes.</param>
-public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder binder)
+/// <param name="schemas">Exports the context schemas that condition nodes are checked against.</param>
+public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder binder, IRuleSchemaProvider schemas)
 {
+    private readonly ConditionCompiler _conditions = new(schemas);
+
     /// <summary>
     /// Checks the whole definition and reports every problem together. An expression over the node limit gets only
     /// that error.
     /// </summary>
     /// <param name="root">The definition.</param>
     /// <param name="schema">
-    /// The context schema the expression is written against, which every rule must read. Null when it is not known:
-    /// the caller must then report that, and everything that does not depend on it is still checked.
+    /// The context schema the expression is written against, which every rule must read and every condition is checked
+    /// against. Null when it is not known: the caller must then report that, and everything that does not depend on it
+    /// is still checked. A condition is then never built, so the result has no tree.
     /// </param>
     /// <param name="limits">The size limits.</param>
     public ExpressionValidation Validate(NodeDefinition root, ContextSchemaDescriptor? schema, ExpressionLimits limits)
@@ -96,6 +103,7 @@ public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder
         {
             RuleDefinition rule => BuildRule(rule, order, run),
             GroupDefinition group => BuildGroup(group, order, depth, run),
+            ConditionDefinition condition => _conditions.Compile(condition, order, run.Schema, run.Errors),
             _ => null,
         };
 

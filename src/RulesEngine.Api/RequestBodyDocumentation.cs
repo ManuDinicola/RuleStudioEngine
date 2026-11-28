@@ -34,4 +34,23 @@ internal static class RequestBodyDocumentation
                 },
             };
         });
+
+    /// <summary>
+    /// Describes a property of an inline body schema. Must follow <see cref="DocumentsBody{T}"/>, whose schema it
+    /// changes; an attribute is lost when the body is not a component.
+    /// </summary>
+    public static RouteHandlerBuilder DescribesBodyProperty(
+        this RouteHandlerBuilder endpoint, string name, string description) =>
+        endpoint.AddOpenApiOperationTransformer((operation, _, _) =>
+        {
+            var schema = operation.RequestBody!.Content!["application/json"].Schema;
+            if (schema is OpenApiSchema { Properties: { } properties }
+                && properties.TryGetValue(name, out var property)
+                && property is OpenApiSchema inline)
+            {
+                inline.Description = description;
+            }
+
+            return Task.CompletedTask;
+        });
 }

@@ -18,6 +18,7 @@ internal static class EvaluationEndpoints
     public static void MapEvaluations(this IEndpointRouteBuilder api) =>
         api.MapPost("/evaluations", EvaluateAsync)
             .DocumentsBody<EvaluationRequestDocument>()
+            .DescribesBodyProperty("expression", ExpressionDescription.Text)
             .Produces<EvaluationResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)

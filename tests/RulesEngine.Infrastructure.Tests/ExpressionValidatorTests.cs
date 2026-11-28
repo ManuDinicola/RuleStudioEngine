@@ -206,7 +206,8 @@ public sealed class ExpressionValidatorTests : IDisposable
         NodeDefinition[] unknown =
             [.. Enumerable.Range(1, 200).Select(i => Age($"e.children[{i}]", 1, """{ "minimumAge": -1 }"""))];
 
-        var validation = new ExpressionValidator(_provider.GetRequiredService<IRuleRegistry>(), binder)
+        var validation = new ExpressionValidator(
+                _provider.GetRequiredService<IRuleRegistry>(), binder, new JsonRuleSchemaProvider())
             .Validate(Group("e", null, LogicalOperator.And, unknown), Loan, Defaults);
 
         Assert.Null(validation.Root);
@@ -366,7 +367,10 @@ public sealed class ExpressionValidatorTests : IDisposable
     }
 
     private ExpressionValidator Validator() =>
-        new(_provider.GetRequiredService<IRuleRegistry>(), _provider.GetRequiredService<IParameterBinder>());
+        new(
+            _provider.GetRequiredService<IRuleRegistry>(),
+            _provider.GetRequiredService<IParameterBinder>(),
+            new JsonRuleSchemaProvider());
 
     /// <summary>A path of <paramref name="depth"/> nodes: negations ending in a rule.</summary>
     private static NodeDefinition Chain(int depth, string location = "e", int? order = null) =>
@@ -395,9 +399,7 @@ public sealed class ExpressionValidatorTests : IDisposable
         Rule(location, order, "applicant.minimum-age", parameters);
 
     private ExpressionValidation Validate(NodeDefinition root) =>
-        new ExpressionValidator(
-                _provider.GetRequiredService<IRuleRegistry>(), _provider.GetRequiredService<IParameterBinder>())
-            .Validate(root, Loan, Defaults);
+        Validator().Validate(root, Loan, Defaults);
 
     private sealed class CountingBinder : IParameterBinder
     {

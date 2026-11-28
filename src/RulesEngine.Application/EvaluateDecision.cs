@@ -89,9 +89,9 @@ public sealed class EvaluateDecision(
             return new ContextInvalid(context.Errors);
         }
 
-        var result = await evaluator
-            .EvaluateAsync(root, request.Mode ?? mode, new BoundRuleInvoker(registry, context.Inputs), ct)
-            .ConfigureAwait(false);
+        // Conditions read the context JSON, which binding has just checked against the schema.
+        var invoker = new BoundRuleInvoker(registry, context.Inputs, request.Context);
+        var result = await evaluator.EvaluateAsync(root, request.Mode ?? mode, invoker, ct).ConfigureAwait(false);
 
         return new DecisionMade(result.Decision, ruleSet?.Id, ruleSet?.Version, result.Trace);
     }
