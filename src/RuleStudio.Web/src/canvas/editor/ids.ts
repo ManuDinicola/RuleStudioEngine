@@ -1,7 +1,7 @@
 const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 // getRandomValues, unlike randomUUID, also works on a page served over plain HTTP.
-function randomPart(): string {
+export function randomPart(): string {
     return Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) =>
         alphabet.charAt(byte % alphabet.length),
     ).join('');

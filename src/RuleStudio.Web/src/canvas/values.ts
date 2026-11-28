@@ -1,4 +1,5 @@
 import { parameterNames } from '@/catalog/parameters';
+import { clauseSentence } from '@/conditions/sentence';
 import { strings } from '@/strings';
 import type { CodeRule, ConditionInfo, GraphNode } from './types';
 
@@ -36,22 +37,6 @@ export function parameterSummary(node: GraphNode, rule?: CodeRule): string {
 export function clauseSummary(condition: ConditionInfo): string {
     const clauses = Array.isArray(condition.clauses) ? (condition.clauses as unknown[]) : [];
     return clauses
-        .map(clauseText)
+        .map(clauseSentence)
         .join(` ${condition.match === 'any' ? strings.canvas.or : strings.canvas.and} `);
-}
-
-function clauseText(clause: unknown): string {
-    const { field, operator, value } = (clause ?? {}) as Record<string, unknown>;
-    const name = String(operator);
-    const words = (strings.canvas.operators as Record<string, string>)[name] ?? name;
-    const text = `${String(field)} ${words}`;
-    if (value === undefined || value === null) {
-        return text;
-    }
-    if (name === 'between' && Array.isArray(value)) {
-        return `${text} ${value.map(formatValue).join(` ${strings.canvas.and} `)}`;
-    }
-    return Array.isArray(value)
-        ? `${text} (${formatValue(value)})`
-        : `${text} ${formatValue(value)}`;
 }
