@@ -8,6 +8,7 @@
   },
   "scripts": {
     "e2e": "node run.mjs",
+    "screenshots": "node run.mjs --config=screenshots.config.ts",
     "test": "playwright test",
     "typecheck": "tsc -p tsconfig.json"
   },
