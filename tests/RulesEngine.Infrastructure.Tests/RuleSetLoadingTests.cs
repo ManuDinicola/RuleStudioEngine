@@ -4,6 +4,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using RulesEngine.Application;
 using RulesEngine.Domain;
+using RulesEngine.Infrastructure.Tests.FakeRules;
+using RulesEngine.Rules;
 
 namespace RulesEngine.Infrastructure.Tests;
 
@@ -29,6 +31,7 @@ public sealed class RuleSetLoadingTests : IDisposable
         Assert.Equal(3, ruleSet.Version);
         Assert.Equal(EvaluationMode.ShortCircuit, ruleSet.Mode);
         Assert.Equal("Can the applicant get a consumer loan?", ruleSet.Description);
+        Assert.Equal("loan-application", ruleSet.ContextSchema);
         Assert.Equal(3, Assert.IsType<GroupNode>(ruleSet.Root).Children.Count);
     }
 
@@ -75,7 +78,7 @@ public sealed class RuleSetLoadingTests : IDisposable
         _folder.Write(
             "orders.json",
             """
-            { "id": "y", "version": 0, "expression": { "kind": "and", "children": [
+            { "id": "y", "version": 0, "contextSchema": "loan-application", "expression": { "kind": "and", "children": [
               { "kind": "rule", "order": 10, "rule": "loan.has-guarantor" },
               { "kind": "rule", "order": 10, "rule": "loan.has-guarantor" } ] } }
             """);
@@ -96,6 +99,49 @@ public sealed class RuleSetLoadingTests : IDisposable
                 && entry.Message.Contains(error.File, StringComparison.Ordinal)
                 && entry.Message.Contains(error.Message, StringComparison.Ordinal));
         }
+    }
+
+    [Theory]
+    [InlineData("", "is required")]
+    [InlineData("\"contextSchema\": \"no-such-schema\",", "unknown context schema 'no-such-schema'")]
+    public async Task A_file_without_a_known_context_schema_stops_startup(string member, string message)
+    {
+        _folder.Write(
+            "loan.json",
+            $$"""
+            { "id": "x", "version": 1, {{member}}
+              "expression": { "kind": "rule", "rule": "loan.has-guarantor" } }
+            """);
+
+        var thrown = await StartFailingAsync();
+
+        Assert.Equal(new RuleSetFileError("loan.json", "contextSchema", message), Assert.Single(thrown.Errors));
+    }
+
+    [Fact]
+    public async Task A_file_with_a_rule_of_another_context_schema_stops_startup()
+    {
+        _folder.Write(
+            "loan.json",
+            """
+            { "id": "x", "version": 1, "contextSchema": "fake-input",
+              "expression": { "kind": "rule", "rule": "loan.has-guarantor" } }
+            """);
+        using var host = RuleSetHost.Build(
+            _folder.Root,
+            _logs,
+            configure: services => services.AddRules(
+                [.. typeof(MinimumAgeRule).Assembly.GetTypes(), typeof(FakeInput)]));
+
+        var thrown = await Assert.ThrowsAsync<RuleSetLoadException>(
+            () => host.StartAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(
+            new RuleSetFileError(
+                "loan.json",
+                "expression.rule",
+                "rule 'loan.has-guarantor' reads context schema 'loan-application', not 'fake-input'"),
+            Assert.Single(thrown.Errors));
     }
 
     [Fact]

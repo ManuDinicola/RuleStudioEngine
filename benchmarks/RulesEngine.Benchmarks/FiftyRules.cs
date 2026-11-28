@@ -47,7 +47,10 @@ internal sealed class FiftyRules : IDisposable
               "amount": 25000, "hasGuarantor": true }
             """);
         _loaded = new EvaluationRequest("fifty", null, null, context, EvaluationMode.Full);
-        _inline = new EvaluationRequest(null, null, expression, context, EvaluationMode.Full);
+        _inline = new EvaluationRequest(null, null, expression, context, EvaluationMode.Full)
+        {
+            ContextSchema = "loan-application",
+        };
     }
 
     /// <summary>Loads the rule set and fails unless both cases really run all 50 rules.</summary>
@@ -57,7 +60,9 @@ internal sealed class FiftyRules : IDisposable
         var folder = Directory.CreateTempSubdirectory("benchmark-rules-");
         await File.WriteAllTextAsync(
             Path.Combine(folder.FullName, "fifty.json"),
-            $$"""{ "id": "fifty", "version": 1, "expression": {{expression}} }""",
+            $$"""
+            { "id": "fifty", "version": 1, "contextSchema": "loan-application", "expression": {{expression}} }
+            """,
             ct);
 
         var builder = Host.CreateEmptyApplicationBuilder(null);

@@ -115,6 +115,7 @@ public sealed class MaximumAmountRuleTests
 {
   "id": "small-loan",
   "version": 1,
+  "contextSchema": "loan-application",
   "expression": {
     "kind": "rule",
     "rule": "loan.maximum-amount",
@@ -152,11 +153,29 @@ In a context, an enum is its name as a string (any case); numbers are rejected, 
 `"Red,Green"` unless the enum has `[Flags]`. An enum type with its own `[JsonConverter]` is read and described by that
 converter instead.
 
+Each rule set names one context schema, and so does each inline evaluation request:
+
+```json
+{ "contextSchema": "loan-application",
+  "expression": { "kind": "rule", "rule": "loan.has-guarantor" },
+  "context": { "applicant": { "age": 34, "countryCode": "FR" }, "amount": 25000, "hasGuarantor": true } }
+```
+
+`contextSchema` is required with `expression` and rejected with `ruleSetId` (both `request-invalid`). An unknown id is
+a `definition-invalid` error at `contextSchema`: in an inline request the answer is `expression-invalid`.
+
+The context is bound to the schema's whole record before any rule runs. A missing required field is `context-invalid`
+even when no rule reads it. Each error lists in `ruleIds` the rules of the expression that use the record; the list is
+empty when the expression has none.
+
 ## Rule sets
 
 One JSON file per rule-set version, directly in the rule-set folder. File names are free; the `id` and `version`
 inside the file count. Only `*.json` files are read, and names starting with a dot are ignored.
 
+- A definition is `{ "id", "version", "description"?, "evaluationMode"?, "contextSchema", "expression" }`.
+- `contextSchema` is required and names a [context schema](#context-schemas). Every rule of the expression must read
+  that schema's record, otherwise the error is `rule-input-mismatch`.
 - A node is `{ "kind": "rule", "order", "rule", "parameters" }` or `{ "kind": "and" | "or" | "xor" | "not", "order",
   "children" }`. `xor` means exactly one child is true.
 - `order` is required on every node except the root and unique among siblings. The root is depth 1.
@@ -224,6 +243,7 @@ The errors of `request-invalid`, `expression-invalid` and the validate endpoint 
 | `code` | Meaning |
 |---|---|
 | `rule-unknown` | The rule is not registered |
+| `rule-input-mismatch` | The rule reads another context schema than the rule set or request names |
 | `parameters-invalid` | Rule parameters are missing or invalid |
 | `limits-exceeded` | The expression is deeper than `MaxDepth` or has more than `MaxNodes` nodes |
 | `gate-min-inputs` | `and`, `or` or `xor` has fewer than 2 children |

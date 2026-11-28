@@ -25,6 +25,11 @@ public sealed class ErrorTests
     [InlineData("""{ "ruleSetId": "a", "context": {}, "options": { "includeTrace": "yes" } }""", "must be true or false")]
     [InlineData("""{ "ruleSetId": "a", "context": {}, "options": { "evaluationMode": "full" } }""", "'ShortCircuit' or 'Full'")]
     [InlineData("""{ "ruleSetId": "a", "context": {}, "options": { "evaluationMode": 1 } }""", "'ShortCircuit' or 'Full'")]
+    [InlineData("""{ "expression": {}, "context": {} }""", "is required with 'expression'")]
+    [InlineData("""{ "expression": {}, "contextSchema": null, "context": {} }""", "is required with 'expression'")]
+    [InlineData("""{ "expression": {}, "contextSchema": " ", "context": {} }""", "non-empty string")]
+    [InlineData("""{ "expression": {}, "contextSchema": 5, "context": {} }""", "non-empty string")]
+    [InlineData("""{ "ruleSetId": "a", "contextSchema": "loan-application", "context": {} }""", "only allowed with 'expression'")]
     public async Task A_badly_shaped_request_is_invalid(string body, string message)
     {
         using var api = new TestApi();
@@ -93,6 +98,53 @@ public sealed class ErrorTests
 
         response.AssertProblem(HttpStatusCode.BadRequest, "inline-disabled");
         Assert.Equal(HttpStatusCode.OK, (await api.PostAsync(Requests.Evaluations, Requests.Spec)).Status);
+    }
+
+    [Theory]
+    [InlineData("""{ "expression": { "kind": "rule", "rule": "loan.has-guarantor" }, "context": {} }""")]
+    [InlineData("""{ "ruleSetId": "loan-eligibility", "contextSchema": "loan-application", "context": {} }""")]
+    public async Task A_missing_or_misplaced_context_schema_is_reported_at_its_field(string body)
+    {
+        using var api = new TestApi();
+
+        var response = await api.PostAsync(Requests.Evaluations, body);
+
+        var problem = response.AssertProblem(HttpStatusCode.BadRequest, "request-invalid");
+        var error = Assert.Single(problem.GetProperty("errors").EnumerateArray());
+        Assert.Equal("contextSchema", error.GetProperty("location").GetString());
+        Assert.Empty(api.Rules.Calls);
+    }
+
+    [Fact]
+    public async Task An_inline_expression_with_an_unknown_context_schema_is_invalid()
+    {
+        using var api = new TestApi();
+
+        var response = await api.PostAsync(
+            Requests.Evaluations,
+            $$"""{ "contextSchema": "no-such-schema", "expression": {{Requests.Guarantor}}, "context": {} }""");
+
+        var problem = response.AssertProblem(HttpStatusCode.UnprocessableEntity, "expression-invalid");
+        var error = Assert.Single(problem.GetProperty("errors").EnumerateArray());
+        Assert.Equal("contextSchema", error.GetProperty("location").GetString());
+        Assert.Equal("definition-invalid", error.GetProperty("code").GetString());
+        Assert.Empty(api.Rules.Calls);
+    }
+
+    [Fact]
+    public async Task A_field_the_schema_requires_is_checked_even_if_no_rule_reads_it()
+    {
+        using var api = new TestApi();
+
+        var response = await api.PostAsync(
+            Requests.Evaluations,
+            Requests.Inline(Requests.Guarantor, """{ "applicant": { "age": 30, "countryCode": "BE" } }"""));
+
+        var problem = response.AssertProblem(HttpStatusCode.BadRequest, "context-invalid");
+        Assert.Equal(
+            "amount",
+            Assert.Single(problem.GetProperty("errors").EnumerateArray()).GetProperty("field").GetString());
+        Assert.Empty(api.Rules.Calls);
     }
 
     [Fact]

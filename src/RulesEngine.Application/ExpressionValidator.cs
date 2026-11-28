@@ -12,7 +12,13 @@ public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder
     /// Checks the whole definition and reports every problem together. An expression over the node limit gets only
     /// that error.
     /// </summary>
-    public ExpressionValidation Validate(NodeDefinition root, ExpressionLimits limits)
+    /// <param name="root">The definition.</param>
+    /// <param name="schema">
+    /// The context schema the expression is written against, which every rule must read. Null when it is not known:
+    /// the caller must then report that, and everything that does not depend on it is still checked.
+    /// </param>
+    /// <param name="limits">The size limits.</param>
+    public ExpressionValidation Validate(NodeDefinition root, ContextSchemaDescriptor? schema, ExpressionLimits limits)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(limits);
@@ -36,7 +42,7 @@ public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder
             };
         }
 
-        var run = new Run(limits, [], new HashSet<string>(StringComparer.Ordinal));
+        var run = new Run(schema, limits, [], new HashSet<string>(StringComparer.Ordinal));
 
         // The root has no siblings, so its order means nothing.
         var tree = Build(root, order: 0, depth: 1, run);
@@ -129,11 +135,28 @@ public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder
             return null;
         }
 
+        var readsSchema = CheckInput(definition, rule, run);
+
         var binding = binder.Bind(rule, definition.Parameters);
         run.Errors.AddRange(binding.Errors.Select(message => Error(
             definition, $"{definition.Location}.parameters", message, ValidationCodes.ParametersInvalid)));
 
-        return binding.Value is { } parameters ? new RuleNode(order, rule.Id, parameters) : null;
+        return readsSchema && binding.Value is { } parameters ? new RuleNode(order, rule.Id, parameters) : null;
+    }
+
+    private static bool CheckInput(RuleDefinition definition, RuleDescriptor rule, Run run)
+    {
+        if (run.Schema is not { } schema || rule.InputType == schema.ClrType)
+        {
+            return true;
+        }
+
+        run.Errors.Add(Error(
+            definition,
+            $"{definition.Location}.rule",
+            $"rule '{rule.Id}' reads context schema '{rule.ContextSchemaId}', not '{schema.Id}'",
+            ValidationCodes.RuleInputMismatch));
+        return false;
     }
 
     private GroupNode? BuildGroup(GroupDefinition definition, int order, int depth, Run run)
@@ -210,8 +233,11 @@ public sealed class ExpressionValidator(IRuleRegistry registry, IParameterBinder
         return valid;
     }
 
-    private sealed class Run(ExpressionLimits limits, List<ValidationError> errors, HashSet<string> ids)
+    private sealed class Run(
+        ContextSchemaDescriptor? schema, ExpressionLimits limits, List<ValidationError> errors, HashSet<string> ids)
     {
+        public ContextSchemaDescriptor? Schema { get; } = schema;
+
         public HashSet<string> Ids { get; } = ids;
 
         public ExpressionLimits Limits { get; } = limits;

@@ -7,6 +7,7 @@ internal static class SampleRuleSet
         {
           "id": "loan-eligibility",
           "version": 3,
+          "contextSchema": "loan-application",
           "description": "Can the applicant get a consumer loan?",
           "evaluationMode": "ShortCircuit",
           "expression": {

@@ -70,12 +70,13 @@ internal static class RuleSetDocumentReader
     {
         var members = JsonMembers.Read(root, "", errors);
         JsonMembers.ReportUnknown(
-            members, "", errors, "id", "version", "description", "evaluationMode", "expression");
+            members, "", errors, "id", "version", "description", "evaluationMode", "contextSchema", "expression");
 
-        var id = ReadId(members, errors);
+        var id = ReadRequiredString(members, "id", errors);
         var version = ReadVersion(members, errors);
         var description = ReadDescription(members, errors);
         var mode = ReadMode(members, errors);
+        var contextSchema = ReadRequiredString(members, ContextSchemaErrors.Location, errors);
 
         NodeDefinition? expression = null;
         if (members.TryGetValue("expression", out var value))
@@ -89,14 +90,15 @@ internal static class RuleSetDocumentReader
             errors.Add(new ValidationError("expression", "is required"));
         }
 
-        return new RuleSetDocument(id, version, description, mode, expression, root.Clone());
+        return new RuleSetDocument(id, version, description, mode, contextSchema, expression, root.Clone());
     }
 
-    private static string? ReadId(Dictionary<string, JsonElement> members, List<ValidationError> errors)
+    private static string? ReadRequiredString(
+        Dictionary<string, JsonElement> members, string name, List<ValidationError> errors)
     {
-        if (!members.TryGetValue("id", out var value))
+        if (!members.TryGetValue(name, out var value))
         {
-            errors.Add(new ValidationError("id", "is required"));
+            errors.Add(new ValidationError(name, "is required"));
             return null;
         }
 
@@ -105,7 +107,7 @@ internal static class RuleSetDocumentReader
             return value.GetString();
         }
 
-        errors.Add(new ValidationError("id", "must be a non-empty string"));
+        errors.Add(new ValidationError(name, "must be a non-empty string"));
         return null;
     }
 

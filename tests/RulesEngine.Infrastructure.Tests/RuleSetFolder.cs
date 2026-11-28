@@ -7,7 +7,10 @@ internal sealed class RuleSetFolder : IDisposable
 
     /// <summary>A minimal valid rule set with one rule.</summary>
     public static string Json(string id, int version, string rule = "loan.has-guarantor") =>
-        $$"""{ "id": "{{id}}", "version": {{version}}, "expression": { "kind": "rule", "rule": "{{rule}}" } }""";
+        $$"""
+        { "id": "{{id}}", "version": {{version}}, "contextSchema": "loan-application",
+          "expression": { "kind": "rule", "rule": "{{rule}}" } }
+        """;
 
     public string PathOf(string file) => Path.Combine(Root, file);
 

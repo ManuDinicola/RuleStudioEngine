@@ -12,6 +12,9 @@ public static class ValidationCodes
     /// <summary>A rule node names a rule that is not registered.</summary>
     public const string RuleUnknown = "rule-unknown";
 
+    /// <summary>A rule node's rule reads another context schema than the one of the expression.</summary>
+    public const string RuleInputMismatch = "rule-input-mismatch";
+
     /// <summary>The parameters of a rule node are missing or invalid.</summary>
     public const string ParametersInvalid = "parameters-invalid";
 

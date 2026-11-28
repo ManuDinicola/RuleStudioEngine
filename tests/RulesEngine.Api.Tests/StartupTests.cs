@@ -23,11 +23,23 @@ public sealed class StartupTests
 
     [Theory]
     [InlineData(
-        """{ "id": "x", "version": 1, "expression": { "kind": "rule", "rule": "no.such-rule" } }""",
+        """
+        { "id": "x", "version": 1, "contextSchema": "loan-application",
+          "expression": { "kind": "rule", "rule": "no.such-rule" } }
+        """,
         "unknown rule 'no.such-rule'")]
     [InlineData(
+        """{ "id": "x", "version": 1, "expression": { "kind": "rule", "rule": "loan.has-guarantor" } }""",
+        "at 'contextSchema': is required")]
+    [InlineData(
         """
-        { "id": "x", "version": 1, "expression": { "kind": "or", "children": [
+        { "id": "x", "version": 1, "contextSchema": "no-such-schema",
+          "expression": { "kind": "rule", "rule": "loan.has-guarantor" } }
+        """,
+        "unknown context schema 'no-such-schema'")]
+    [InlineData(
+        """
+        { "id": "x", "version": 1, "contextSchema": "loan-application", "expression": { "kind": "or", "children": [
           { "kind": "rule", "order": 10, "rule": "loan.has-guarantor" },
           { "kind": "rule", "order": 10, "rule": "loan.has-guarantor" } ] } }
         """,

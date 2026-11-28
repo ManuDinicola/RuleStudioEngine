@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RulesEngine.Application;
 using RulesEngine.Domain;
+using RulesEngine.Infrastructure.Tests.FakeRules;
 using RulesEngine.Rules;
 
 namespace RulesEngine.Infrastructure.Tests;
@@ -9,6 +10,11 @@ namespace RulesEngine.Infrastructure.Tests;
 public sealed class ExpressionValidatorTests : IDisposable
 {
     private static readonly ExpressionLimits Defaults = new(10, 200);
+
+    private static readonly ContextSchemaDescriptor Loan =
+        new("loan-application", "Loan application", typeof(LoanApplication));
+
+    private static readonly ContextSchemaDescriptor Other = new("fake-input", "Fake input", typeof(FakeInput));
 
     private readonly ServiceProvider _provider =
         new ServiceCollection().AddRules(typeof(MinimumAgeRule).Assembly).BuildServiceProvider();
@@ -188,7 +194,7 @@ public sealed class ExpressionValidatorTests : IDisposable
     {
         var root = Group("e", null, LogicalOperator.And, Chain(5, "e.a", 10), Chain(5, "e.b", 20));
 
-        var validation = Validator().Validate(root, new ExpressionLimits(MaxDepth: 3, MaxNodes: 200));
+        var validation = Validator().Validate(root, Loan, new ExpressionLimits(MaxDepth: 3, MaxNodes: 200));
 
         Assert.Contains("depth of 3", Assert.Single(validation.Errors).Message, StringComparison.Ordinal);
     }
@@ -201,7 +207,7 @@ public sealed class ExpressionValidatorTests : IDisposable
             [.. Enumerable.Range(1, 200).Select(i => Age($"e.children[{i}]", 1, """{ "minimumAge": -1 }"""))];
 
         var validation = new ExpressionValidator(_provider.GetRequiredService<IRuleRegistry>(), binder)
-            .Validate(Group("e", null, LogicalOperator.And, unknown), Defaults);
+            .Validate(Group("e", null, LogicalOperator.And, unknown), Loan, Defaults);
 
         Assert.Null(validation.Root);
         Assert.Equal(
@@ -293,7 +299,7 @@ public sealed class ExpressionValidatorTests : IDisposable
             with
         { Id = "n-root" };
 
-        var error = Assert.Single(Validator().Validate(root, new ExpressionLimits(1, 200)).Errors);
+        var error = Assert.Single(Validator().Validate(root, Loan, new ExpressionLimits(1, 200)).Errors);
 
         Assert.Equal((ValidationCodes.LimitsExceeded, "n-deep"), (error.Code, error.NodeId));
     }
@@ -303,9 +309,60 @@ public sealed class ExpressionValidatorTests : IDisposable
     {
         var root = Wide(3) with { Id = "n-root" };
 
-        var error = Assert.Single(Validator().Validate(root, new ExpressionLimits(10, 2)).Errors);
+        var error = Assert.Single(Validator().Validate(root, Loan, new ExpressionLimits(10, 2)).Errors);
 
         Assert.Equal((ValidationCodes.LimitsExceeded, "n-root"), (error.Code, error.NodeId));
+    }
+
+    [Fact]
+    public void A_rule_that_reads_another_context_schema_is_a_mismatch()
+    {
+        var root = Group(
+            "e",
+            null,
+            LogicalOperator.And,
+            Guarantor("e.a", 10) with { Id = "n-a" },
+            Age("e.b", 20, """{ "minimumAge": -1 }"""));
+
+        var validation = Validator().Validate(root, Other, Defaults);
+
+        Assert.Null(validation.Root);
+        Assert.Equal(
+            new ValidationError(
+                "e.a.rule", "rule 'loan.has-guarantor' reads context schema 'loan-application', not 'fake-input'")
+            {
+                Code = ValidationCodes.RuleInputMismatch,
+                NodeId = "n-a",
+            },
+            validation.Errors[0]);
+        // The parameters of a mismatched rule are still checked.
+        Assert.Equal(
+            [
+                ("e.a.rule", "rule-input-mismatch"),
+                ("e.b.rule", "rule-input-mismatch"),
+                ("e.b.parameters", "parameters-invalid"),
+            ],
+            validation.Errors.Select(error => (error.Location, error.Code)));
+    }
+
+    [Fact]
+    public void A_mismatch_alone_prevents_a_tree()
+    {
+        var validation = Validator().Validate(Guarantor("e", null), Other, Defaults);
+
+        Assert.Null(validation.Root);
+        Assert.Equal(ValidationCodes.RuleInputMismatch, Assert.Single(validation.Errors).Code);
+    }
+
+    [Fact]
+    public void Without_a_known_schema_everything_else_is_still_checked()
+    {
+        var validation = Validator().Validate(
+            Group("e", null, LogicalOperator.And, Guarantor("e.a", 10), Rule("e.b", 20, "no.such-rule")),
+            null,
+            Defaults);
+
+        Assert.Equal("e.b.rule", Assert.Single(validation.Errors).Location);
     }
 
     private ExpressionValidator Validator() =>
@@ -340,7 +397,7 @@ public sealed class ExpressionValidatorTests : IDisposable
     private ExpressionValidation Validate(NodeDefinition root) =>
         new ExpressionValidator(
                 _provider.GetRequiredService<IRuleRegistry>(), _provider.GetRequiredService<IParameterBinder>())
-            .Validate(root, Defaults);
+            .Validate(root, Loan, Defaults);
 
     private sealed class CountingBinder : IParameterBinder
     {

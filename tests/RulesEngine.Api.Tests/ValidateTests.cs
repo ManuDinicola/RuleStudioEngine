@@ -7,7 +7,7 @@ public sealed class ValidateTests
     private const string Path = "/api/v1/rulesets/validate";
 
     private const string Valid = """
-        { "id": "loan-eligibility", "version": 3,
+        { "id": "loan-eligibility", "version": 3, "contextSchema": "loan-application",
           "expression": { "kind": "rule", "rule": "loan.has-guarantor" } }
         """;
 
@@ -22,6 +22,27 @@ public sealed class ValidateTests
         Assert.True(response.Json.GetProperty("valid").GetBoolean());
         Assert.Empty(response.Json.GetProperty("errors").EnumerateArray());
         Assert.Empty(api.Rules.Calls);
+    }
+
+    [Theory]
+    [InlineData("", "is required")]
+    [InlineData("\"contextSchema\": \"no-such-schema\",", "unknown context schema 'no-such-schema'")]
+    public async Task A_definition_needs_a_known_context_schema(string member, string message)
+    {
+        using var api = new TestApi();
+
+        var response = await api.PostAsync(
+            Path,
+            $$"""
+            { "id": "x", "version": 1, {{member}}
+              "expression": { "kind": "rule", "rule": "loan.has-guarantor" } }
+            """);
+
+        Assert.False(response.Json.GetProperty("valid").GetBoolean());
+        var error = Assert.Single(response.Json.GetProperty("errors").EnumerateArray());
+        Assert.Equal("contextSchema", error.GetProperty("location").GetString());
+        Assert.Equal(message, error.GetProperty("message").GetString());
+        Assert.Equal("definition-invalid", error.GetProperty("code").GetString());
     }
 
     [Fact]
@@ -45,6 +66,7 @@ public sealed class ValidateTests
         Assert.False(response.Json.GetProperty("valid").GetBoolean());
         Assert.Equal(
             [
+                "contextSchema",
                 "evaluationMode",
                 "expression.children[0].rule",
                 "expression.children[1].order",
@@ -72,7 +94,7 @@ public sealed class ValidateTests
         var response = await api.PostAsync(
             Path,
             """
-            { "id": "x", "version": 1, "expression": { "kind": "and", "children": [
+            { "id": "x", "version": 1, "contextSchema": "loan-application", "expression": { "kind": "and", "children": [
               { "kind": "nand" }, { "kind": "nand" } ] } }
             """);
 

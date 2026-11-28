@@ -13,5 +13,7 @@ internal sealed record RuleSetDefinitionDocument
 
     public string? EvaluationMode { get; init; }
 
+    public required string ContextSchema { get; init; }
+
     public required JsonElement Expression { get; init; }
 }

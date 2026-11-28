@@ -7,6 +7,7 @@ namespace RulesEngine.Application;
 /// <param name="reader">Reads inline expressions.</param>
 /// <param name="validator">Validates inline expressions.</param>
 /// <param name="registry">The registered rules.</param>
+/// <param name="schemas">The registered context schemas.</param>
 /// <param name="binder">Binds the context.</param>
 /// <param name="evaluator">Evaluates the tree.</param>
 public sealed class EvaluateDecision(
@@ -14,6 +15,7 @@ public sealed class EvaluateDecision(
     IExpressionReader reader,
     ExpressionValidator validator,
     IRuleRegistry registry,
+    IContextSchemaRegistry schemas,
     IContextBinder binder,
     ExpressionEvaluator evaluator)
 {
@@ -30,6 +32,7 @@ public sealed class EvaluateDecision(
 
         Node root;
         EvaluationMode mode;
+        ContextSchemaDescriptor schema;
         RuleSet? ruleSet = null;
 
         if (request.RuleSetId is { } id)
@@ -42,28 +45,45 @@ public sealed class EvaluateDecision(
 
             root = ruleSet.Root;
             mode = ruleSet.Mode;
+            schema = schemas.TryGet(ruleSet.ContextSchema, out var found)
+                ? found
+                : throw new InvalidOperationException(
+                    $"Context schema '{ruleSet.ContextSchema}' is not registered.");
         }
         else
         {
             var expression = request.Expression
                 ?? throw new ArgumentException("A rule set id or an expression is required.", nameof(request));
+            var schemaId = request.ContextSchema
+                ?? throw new ArgumentException("An expression needs a context schema.", nameof(request));
+
+            var errors = new List<ValidationError>();
+            if (!schemas.TryGet(schemaId, out var found))
+            {
+                errors.Add(ContextSchemaErrors.Unknown(schemaId));
+            }
 
             var read = reader.Read(expression, ExpressionLocation);
-            var validation = validator.Validate(read.Root, limits);
+            var validation = validator.Validate(read.Root, found, limits);
 
-            ValidationError[] errors = validation.IsOverNodeLimit
-                ? [.. validation.Errors]
-                : [.. read.Errors, .. validation.Errors];
-            if (errors.Length > 0 || validation.Root is null)
+            if (!validation.IsOverNodeLimit)
+            {
+                errors.AddRange(read.Errors);
+            }
+
+            errors.AddRange(validation.Errors);
+            if (errors.Count > 0 || validation.Root is null)
             {
                 return new ExpressionInvalid(errors);
             }
 
             root = validation.Root;
             mode = EvaluationMode.ShortCircuit;
+            schema = found!;
         }
 
-        var context = binder.Bind(request.Context, RequirementsOf(root));
+        // The context must fit the whole schema, whatever the expression reads.
+        var context = binder.Bind(request.Context, [RequirementOf(root, schema)]);
         if (context.Errors.Count > 0)
         {
             return new ContextInvalid(context.Errors);
@@ -76,19 +96,23 @@ public sealed class EvaluateDecision(
         return new DecisionMade(result.Decision, ruleSet?.Id, ruleSet?.Version, result.Trace);
     }
 
-    /// <summary>What every rule of the tree reads, including rules that short-circuiting may skip.</summary>
-    private InputRequirement[] RequirementsOf(Node root)
+    /// <summary>
+    /// The record of the schema, with every rule of the tree that reads it, including rules that short-circuiting may
+    /// skip. There may be none.
+    /// </summary>
+    private InputRequirement RequirementOf(Node root, ContextSchemaDescriptor schema)
     {
         var ruleIds = new List<string>();
         Collect(root, ruleIds);
+        string[] distinct = [.. ruleIds.Distinct(StringComparer.Ordinal)];
 
-        return
-        [
-            .. ruleIds
-                .Distinct(StringComparer.Ordinal)
-                .GroupBy(InputTypeOf)
-                .Select(group => new InputRequirement(group.Key, [.. group])),
-        ];
+        // Validation guarantees this for every tree; a rule that broke it would get no input.
+        if (distinct.FirstOrDefault(id => InputTypeOf(id) != schema.ClrType) is { } mismatch)
+        {
+            throw new InvalidOperationException($"Rule '{mismatch}' does not read context schema '{schema.Id}'.");
+        }
+
+        return new InputRequirement(schema.ClrType, distinct);
     }
 
     // Recursion is safe: a validated tree is no deeper than the depth limit.

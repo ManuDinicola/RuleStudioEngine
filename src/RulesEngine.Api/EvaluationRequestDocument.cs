@@ -12,6 +12,9 @@ internal sealed record EvaluationRequestDocument
 
     public JsonElement? Expression { get; init; }
 
+    /// <summary>Required with <c>expression</c>, and only allowed with it.</summary>
+    public string? ContextSchema { get; init; }
+
     public required JsonElement Context { get; init; }
 
     public EvaluationOptionsDocument? Options { get; init; }
