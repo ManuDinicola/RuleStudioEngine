@@ -1,20 +1,24 @@
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using RuleStudio.Api;
 using RuleStudio.Api.Auth;
 using RuleStudio.Api.Catalog;
 using RuleStudio.Api.Conditions;
 using RuleStudio.Api.Me;
 using RuleStudio.Api.OpenApi;
+using RuleStudio.Api.Publishing;
 using RuleStudio.Api.RuleSets;
 using RuleStudio.Api.Security;
 using RuleStudio.Api.TestCases;
 using RuleStudio.Api.TestRuns;
 using RuleStudio.Api.Validation;
 using RuleStudio.Application;
+using RuleStudio.Application.Publishing;
 using RuleStudio.Infrastructure.Conditions;
 using RuleStudio.Infrastructure.Engine;
 using RuleStudio.Infrastructure.Persistence;
+using RuleStudio.Infrastructure.Publishing;
 using RuleStudio.Infrastructure.RuleSets;
 using RuleStudio.Infrastructure.TestCases;
 
@@ -27,7 +31,11 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddDbContext<RuleStudioDbContext>(options => options.UseRuleStudioDatabase(connectionString));
-builder.Services.AddOptions<StudioOptions>().Bind(builder.Configuration.GetSection(StudioOptions.Section));
+
+// Four eyes, when not configured: on in Production only.
+builder.Services.AddOptions<StudioOptions>()
+    .Configure(options => options.RequireFourEyes = builder.Environment.IsProduction())
+    .Bind(builder.Configuration.GetSection(StudioOptions.Section));
 
 builder.Services.AddStudioAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddStudioAuthorization();
@@ -37,6 +45,12 @@ builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddRuleSets();
 builder.Services.AddConditions();
 builder.Services.AddTesting();
+builder.Services.AddPublishing();
+builder.Services.AddScoped(services =>
+{
+    var options = services.GetRequiredService<IOptions<StudioOptions>>().Value;
+    return new PublishPolicy(options.RequireFourEyes, options.RequireTestCasesToPublish);
+});
 
 // A token for the engine comes from the same Entra app registration as the sign-in.
 builder.Services.AddEngineClient(builder.Configuration, builder.Environment, OpenIdConnectDefaults.AuthenticationScheme);
@@ -73,6 +87,7 @@ api.MapConditions();
 api.MapValidation();
 api.MapTestRuns();
 api.MapTestCases();
+api.MapPublishing();
 
 app.MapAuth();
 app.MapOpenApi().AllowAnonymous();

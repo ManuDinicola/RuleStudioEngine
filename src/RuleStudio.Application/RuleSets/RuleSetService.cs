@@ -129,7 +129,8 @@ public sealed class RuleSetService(
             return refused;
         }
 
-        if (await store.FindAsync(id, ct).ConfigureAwait(false) is not { } ruleSet)
+        // Locked, so that a first publish cannot come between the check and the removal.
+        if (await store.LockAsync(id, ct).ConfigureAwait(false) is not { } ruleSet)
         {
             return NotFound<bool>();
         }
@@ -191,7 +192,9 @@ public sealed class RuleSetService(
             return new RuleSetResult<DraftState>(null, RuleSetError.Invalid, "The graph is malformed.", problems);
         }
 
-        if (await store.FindAsync(id, ct).ConfigureAwait(false) is not { } ruleSet)
+        // Waits for a publish or an archive of the rule set, and sees what it did. Without the lock, a first draft
+        // could be added to a rule set while it is being archived.
+        if (await store.LockSharedAsync(id, ct).ConfigureAwait(false) is not { } ruleSet)
         {
             return NotFound<DraftState>();
         }
@@ -247,7 +250,7 @@ public sealed class RuleSetService(
             return refused;
         }
 
-        if (await store.FindAsync(id, ct).ConfigureAwait(false) is not { } ruleSet)
+        if (await store.LockSharedAsync(id, ct).ConfigureAwait(false) is not { } ruleSet)
         {
             return NotFound<bool>();
         }
@@ -274,10 +277,10 @@ public sealed class RuleSetService(
             : Refused<bool>(RuleSetError.DraftConflict);
     }
 
-    private static string ETag(RuleSetDraft draft) =>
+    internal static string ETag(RuleSetDraft draft) =>
         string.Create(CultureInfo.InvariantCulture, $"\"{draft.Version}\"");
 
-    private static DraftState Stored(RuleSetDraft draft) =>
+    internal static DraftState Stored(RuleSetDraft draft) =>
         new(draft.Graph, draft.BasedOnVersion, draft.UpdatedAt, draft.UpdatedBy, true, ETag(draft));
 
     // An id from a URL: one that cannot be stored is refused, one that no rule set can have is not looked up.

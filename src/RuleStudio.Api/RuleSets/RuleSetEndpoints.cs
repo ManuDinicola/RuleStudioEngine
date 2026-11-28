@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using RuleStudio.Api.Auth;
+using RuleStudio.Application.Publishing;
 using RuleStudio.Application.RuleSets;
 using RuleStudio.Domain;
 
@@ -96,8 +97,15 @@ internal static class RuleSetEndpoints
             detail => TypedResults.Created($"/api/v1/rule-sets/{detail.Item.Id}", Response(detail)));
     }
 
-    private static async Task<IResult> Get(string id, RuleSetService service, CancellationToken ct) =>
-        Answer(await service.GetAsync(id, ct).ConfigureAwait(false), detail => TypedResults.Ok(Response(detail)));
+    private static async Task<IResult> Get(
+        string id, RuleSetService service, BrokenVersionCheck check, CancellationToken ct)
+    {
+        var result = await service.GetAsync(id, ct).ConfigureAwait(false);
+        var broken = result.Value is { } found
+            ? await check.FindAsync(id, found.Versions, ct).ConfigureAwait(false)
+            : null;
+        return Answer(result, detail => TypedResults.Ok(Response(detail, broken)));
+    }
 
     private static async Task<IResult> Delete(string id, RuleSetService service, CancellationToken ct) =>
         Answer(await service.DeleteAsync(id, ct).ConfigureAwait(false), _ => TypedResults.NoContent());
@@ -147,17 +155,20 @@ internal static class RuleSetEndpoints
         RuleSetError.GraphInvalid => StudioProblems.GraphInvalid(result.Detail, ("problems", result.Problems)),
         RuleSetError.ContextInvalid => StudioProblems.ContextInvalid(
             result.Detail, ("errors", result.ContextErrors)),
+        RuleSetError.TestsFailed => StudioProblems.TestsFailed(result.Detail, ("results", result.TestRun!.Results)),
+        RuleSetError.TestsRequired => StudioProblems.TestsRequired(result.Detail),
+        RuleSetError.FourEyesRequired => StudioProblems.FourEyesRequired(result.Detail),
         _ => throw new InvalidOperationException($"Unknown rule set error {result.Error}."),
     };
 
-    private static Ok<DraftResponse> Draft(HttpResponse response, DraftState draft)
+    internal static Ok<DraftResponse> Draft(HttpResponse response, DraftState draft)
     {
         response.Headers.ETag = draft.ETag;
         return TypedResults.Ok(new DraftResponse(
             draft.Graph, draft.BasedOnVersion, draft.UpdatedAt, draft.UpdatedBy, draft.Exists));
     }
 
-    private static RuleSetDetailResponse Response(RuleSetDetail detail)
+    private static RuleSetDetailResponse Response(RuleSetDetail detail, IReadOnlySet<int>? broken = null)
     {
         var item = detail.Item;
         return new RuleSetDetailResponse(
@@ -173,13 +184,12 @@ internal static class RuleSetEndpoints
             item.LastPublishedAt,
             item.Archived,
 
-            // No version counts as broken yet: that takes the engine's check.
             [.. detail.Versions.Select(version => new RuleSetVersionResponse(
                 version.Version,
                 version.Status.ToString(),
                 version.PublishedBy,
                 version.PublishedAt,
                 version.Comment,
-                Broken: false))]);
+                broken?.Contains(version.Version) == true))]);
     }
 }
