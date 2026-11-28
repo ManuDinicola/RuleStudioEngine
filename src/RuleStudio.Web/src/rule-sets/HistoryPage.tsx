@@ -1,4 +1,5 @@
 import { ArrowLeftIcon } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Loading } from '@/components/Loading';
 import { PageHeader } from '@/components/PageHeader';
@@ -15,6 +16,7 @@ import {
 } from '@/components/ui/table';
 import { strings } from '@/strings';
 import { useRuleSet } from './queries';
+import { VersionActions, type Notice } from './VersionActions';
 
 const text = strings.history;
 
@@ -23,6 +25,7 @@ export function HistoryPage() {
     const { id = '' } = useParams();
     const ruleSet = useRuleSet(id);
     const versions = ruleSet.data?.versions;
+    const [notice, setNotice] = useState<Notice>(null);
     return (
         <div className="space-y-6">
             <PageHeader
@@ -43,6 +46,12 @@ export function HistoryPage() {
                     onRetry={() => void ruleSet.refetch()}
                 />
             )}
+            {notice && 'error' in notice && (
+                <ProblemAlert title={notice.title} error={notice.error} />
+            )}
+            <p role="status" className="text-sm font-medium empty:hidden">
+                {notice && 'message' in notice ? notice.message : ''}
+            </p>
             {ruleSet.isPending && <Loading />}
             {versions?.length === 0 && (
                 <p className="rounded-lg border border-dashed bg-background px-6 py-12 text-center text-sm text-muted-foreground">
@@ -58,6 +67,9 @@ export function HistoryPage() {
                                 <TableHead className="px-4">{text.columns.status}</TableHead>
                                 <TableHead className="px-4">{text.columns.published}</TableHead>
                                 <TableHead className="px-4">{text.columns.comment}</TableHead>
+                                <TableHead className="px-4">
+                                    <span className="sr-only">{text.columns.actions}</span>
+                                </TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -98,6 +110,16 @@ export function HistoryPage() {
                                     </TableCell>
                                     <TableCell className="px-4 py-3 whitespace-normal">
                                         {version.comment}
+                                    </TableCell>
+                                    <TableCell className="px-4 py-3">
+                                        {ruleSet.data && (
+                                            <VersionActions
+                                                ruleSet={ruleSet.data}
+                                                version={version}
+                                                onNotice={setNotice}
+                                                onRefresh={() => void ruleSet.refetch()}
+                                            />
+                                        )}
                                     </TableCell>
                                 </TableRow>
                             ))}

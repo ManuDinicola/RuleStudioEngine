@@ -20,6 +20,7 @@ import { ProblemAlert } from '@/components/ProblemAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConditionEditorDialog } from '@/conditions/ConditionEditorDialog';
+import { useMe } from '@/shell/me';
 import { strings } from '@/strings';
 import { useTestCases } from '@/test-cases/useTestCases';
 import { BottomPanel } from './BottomPanel';
@@ -31,6 +32,7 @@ import { Palette } from './Palette';
 import { dragType, paletteItems, type PaletteItem } from './palette-items';
 import { centredAt, freePosition } from './placement';
 import { PropertiesPanel } from './properties/PropertiesPanel';
+import { PublishButton } from './PublishButton';
 import { canConnect } from './rules';
 import { SaveActions } from './SaveActions';
 import { useShortcuts } from './shortcuts';
@@ -155,6 +157,7 @@ function Workspace({
     const testRun = useTestRun(ruleSetId, graph);
     const testCases = useTestCases(ruleSetId);
     const saving = useDraftSaving(ruleSetId, store, initialEtag, fit);
+    const me = useMe();
     useShortcuts(store, saving.saveNow);
 
     /** Shows the whole graph, once it is drawn. */
@@ -312,6 +315,13 @@ function Workspace({
                         dirty={dirty}
                         draftExists={draftExists}
                     />
+                    {me.canPublish && (
+                        <PublishButton
+                            ruleSetId={ruleSetId}
+                            saving={saving}
+                            fourEyes={me.fourEyes}
+                        />
+                    )}
                 </div>
             </div>
             {saving.saveError && (

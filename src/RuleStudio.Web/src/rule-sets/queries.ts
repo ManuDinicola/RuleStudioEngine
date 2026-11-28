@@ -35,6 +35,19 @@ export function readDraft(answer: {
     return { ...expectData(answer), etag: answer.response.headers.get('ETag') ?? '' };
 }
 
+export function versionQuery(id: string, version: number) {
+    return queryOptions({
+        queryKey: [...ruleSetsKey, id, 'versions', version],
+        queryFn: async ({ signal }) =>
+            expectData(
+                await api.GET('/api/v1/rule-sets/{id}/versions/{version}', {
+                    params: { path: { id, version } },
+                    signal,
+                }),
+            ),
+    });
+}
+
 export function draftQuery(id: string) {
     return queryOptions({
         queryKey: [...ruleSetsKey, id, 'draft'],

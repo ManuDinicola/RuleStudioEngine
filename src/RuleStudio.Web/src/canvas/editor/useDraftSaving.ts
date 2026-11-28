@@ -10,6 +10,9 @@ import type { EditorStore } from './store';
 export const isStale = (error: unknown) =>
     error instanceof ApiError && error.type === 'draft-conflict';
 
+/** The entity tag of a draft the host does not store yet. */
+const newDraft = '"new"';
+
 /**
  * Saving, discarding and reloading the draft of one editor. The entity tag is the one of the graph the editor holds:
  * it changes only with a save or a reload from here, never because the draft was read again in the background.
@@ -101,7 +104,21 @@ export function useDraftSaving(
         },
     });
 
+    /** Whether publishing has to save first: there are changes, or the host has no stored draft. */
+    const needsSave = () => store.getState().dirty || etag.current === newDraft;
+
+    /** Saves if needed, and gives the entity tag of the stored draft, which is then what the canvas shows. */
+    async function storeForPublish(): Promise<string> {
+        if (needsSave()) {
+            busy.current = true;
+            await save.mutateAsync(store.getState().graph);
+        }
+        return etag.current;
+    }
+
     return {
+        needsSave,
+        storeForPublish,
         /** Saves the changes, if there are any and no save is under way. */
         saveNow: () => {
             const { dirty, graph } = store.getState();

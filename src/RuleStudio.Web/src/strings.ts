@@ -45,7 +45,6 @@ const en = {
     },
     pages: {
         history: 'Version history',
-        version: 'Rule set version',
         notFound: 'Page not found',
         notBuilt: 'This page is not built yet.',
         notFoundText: 'There is no page at this address.',
@@ -287,6 +286,100 @@ const en = {
             maxItems: (limit: number) => `Allows ${String(limit)} values at most.`,
         },
     },
+    publish: {
+        open: 'Publish',
+        title: 'Publish this draft',
+        description:
+            'The saved draft becomes the next version, which the rules engine then uses. It is checked and every test case must pass.',
+        saveFirst: 'What the canvas shows is saved first, as the draft.',
+        fourEyes:
+            'Four-eyes is on: when you save, you are the last editor, so another Publisher has to publish.',
+        comment: 'Comment',
+        commentHint: 'What changed, in 5 characters or more.',
+        confirm: 'Publish',
+        saveAndConfirm: 'Save and publish',
+        publishing: 'Publishing…',
+        failed: 'The draft was not published.',
+        saveFailed: 'The draft could not be saved, so it was not published.',
+        stale: 'The draft changed since you opened it. Reload to see the saved draft, then publish again.',
+        reload: 'Reload',
+        failedCases: 'Failed test cases',
+        failedCase: (name: string, expected: string, result: string) =>
+            `${name}: expected ${expected}. ${result}`,
+        done: (version: number) => `Published as v${String(version)}.`,
+        history: 'Version history',
+    },
+    lifecycle: {
+        comment: 'Comment',
+        commentHint: 'Why, in 5 characters or more.',
+        view: 'View',
+        viewLabel: (version: number) => `View v${String(version)}`,
+        compare: 'Compare',
+        compareLabel: (version: number) => `Compare v${String(version)}`,
+        restore: 'Restore',
+        restoreLabel: (version: number) => `Restore v${String(version)} as draft`,
+        replaceTitle: 'Replace the draft?',
+        replaceDescription: (version: number, user: string) =>
+            `The draft saved by ${user} is replaced with a copy of v${String(version)}. Its changes are lost.`,
+        replace: 'Replace the draft',
+        restoreFailed: (version: number) => `v${String(version)} could not be restored.`,
+        retire: 'Retire',
+        retireLabel: (version: number) => `Retire v${String(version)}`,
+        retireTitle: (version: number) => `Retire v${String(version)}?`,
+        retireDescription: (outcome: string) =>
+            `The rules engine no longer uses this version. ${outcome}`,
+        becomesActive: (version: number) => `v${String(version)} becomes the active version.`,
+        staysActive: (version: number) => `v${String(version)} stays the active version.`,
+        noneActive: 'The rule set then has no active version: the engine no longer answers for it.',
+        retired: (version: number, active: number | null | undefined) =>
+            `v${String(version)} is retired. ${
+                typeof active === 'number'
+                    ? `v${String(active)} is active.`
+                    : 'There is no active version.'
+            }`,
+        retireFailed: 'The version could not be retired.',
+        export: 'Export',
+        exportLabel: (version: number) => `Export v${String(version)}`,
+        exportFailed: (version: number) => `v${String(version)} could not be exported.`,
+    },
+    compare: {
+        title: (version: number) => `Compare v${String(version)}`,
+        description:
+            'The formulas word by word. Struck-through words are only in this version, underlined words only in the other.',
+        with: 'Compare with',
+        active: (version: number) => `Active version v${String(version)}`,
+        draft: 'Draft (as saved)',
+        nothing: 'There is no other active version and no draft to compare with.',
+        same: 'The formulas read the same. Condition versions, evaluation mode and layout are not part of a formula.',
+        removed: 'Only in this version: ',
+        added: 'Only in the other: ',
+        failed: 'The formulas could not be read.',
+    },
+    versionPage: {
+        back: 'Version history',
+        loadFailed: 'The version could not be read.',
+        publishedBy: 'Published by',
+        retiredBy: 'Retired by',
+        comment: 'Comment',
+    },
+    importRuleSet: {
+        open: 'Import',
+        title: 'Import a rule set',
+        description:
+            'Creates a rule set with a draft from a rule-set definition (JSON), such as an exported version.',
+        definition: 'Definition (JSON)',
+        notObject: 'The definition must be a JSON object.',
+        submit: 'Import',
+        failed: 'The rule set could not be imported.',
+    },
+    archive: {
+        label: (name: string) => `Archive ${name}`,
+        title: 'Archive rule set?',
+        description: (name: string) =>
+            `Every version of “${name}” is retired, so the rules engine no longer answers for it, and it leaves this list. This cannot be undone.`,
+        confirm: 'Archive',
+        failed: 'The rule set could not be archived.',
+    },
     history: {
         back: 'Back to the rule set',
         empty: 'No version was published yet.',
@@ -296,6 +389,7 @@ const en = {
             status: 'Status',
             published: 'Published',
             comment: 'Comment',
+            actions: 'Actions',
         },
         published: 'Published',
         retired: 'Retired',

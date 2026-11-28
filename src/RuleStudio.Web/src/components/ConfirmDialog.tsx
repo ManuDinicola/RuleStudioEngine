@@ -28,6 +28,8 @@ export function ConfirmDialog({
     error,
     errorTitle,
     onConfirm,
+    confirmDisabled = false,
+    children,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -40,6 +42,9 @@ export function ConfirmDialog({
     error?: Error | null;
     errorTitle?: string;
     onConfirm: () => void;
+    confirmDisabled?: boolean;
+    /** Fields the action needs, above the buttons. */
+    children?: ReactNode;
 }) {
     return (
         <Dialog
@@ -56,6 +61,7 @@ export function ConfirmDialog({
                     <DialogTitle>{title}</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
+                {children}
                 {error && <ProblemAlert error={error} title={errorTitle} />}
                 <DialogFooter>
                     <Button
@@ -69,7 +75,7 @@ export function ConfirmDialog({
                     </Button>
                     <Button
                         variant={destructive ? 'destructive' : 'default'}
-                        disabled={pending}
+                        disabled={pending || confirmDisabled}
                         onClick={onConfirm}
                     >
                         {pending ? strings.common.working : confirmLabel}
