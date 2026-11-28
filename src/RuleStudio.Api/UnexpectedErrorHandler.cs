@@ -21,13 +21,16 @@ internal sealed partial class UnexpectedErrorHandler(ILogger<UnexpectedErrorHand
         }
         else
         {
-            Unexpected(logger, Describe(exception));
+            Log(logger, exception);
             problem = StudioProblems.InternalError();
         }
 
         await problem.ExecuteAsync(httpContext).ConfigureAwait(false);
         return true;
     }
+
+    /// <summary>The only way Studio logs an unexpected exception.</summary>
+    public static void Log(ILogger logger, Exception exception) => Unexpected(logger, Describe(exception));
 
     // A message can quote request data (a test context, say), which must never be logged: types and stacks only.
     private static string Describe(Exception exception)

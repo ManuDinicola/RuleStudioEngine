@@ -2,7 +2,8 @@ namespace RuleStudio.Api.Security;
 
 /// <summary>
 /// Headers on every response, files of the SPA and errors included. Outside Development, HTTPS responses also carry
-/// HSTS (<c>UseHsts</c>; it leaves out <c>localhost</c>).
+/// HSTS, except for <c>localhost</c>. They are set as the response starts: the exception handler clears the headers
+/// set before it, so <c>UseHsts</c> would leave error responses without HSTS.
 /// </summary>
 internal static class SecurityHeaders
 {
@@ -17,16 +18,15 @@ internal static class SecurityHeaders
         + "font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; "
         + "form-action 'self'; frame-ancestors 'none'";
 
-    public static IServiceCollection AddSecurityHeaders(this IServiceCollection services) =>
-        services.AddHsts(options =>
-        {
-            options.MaxAge = TimeSpan.FromDays(365);
-            options.IncludeSubDomains = true;
-        });
+    private const string StrictTransportSecurity = "max-age=31536000; includeSubDomains";
+
+    // A browser told to use only HTTPS for these would refuse every other local site over HTTP.
+    private static readonly string[] LocalHosts = ["localhost", "127.0.0.1", "[::1]"];
 
     public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app, IHostEnvironment environment)
     {
-        app.Use((context, next) =>
+        var useHsts = !environment.IsDevelopment();
+        return app.Use((context, next) =>
         {
             context.Response.OnStarting(() =>
             {
@@ -34,16 +34,16 @@ internal static class SecurityHeaders
                 headers.ContentSecurityPolicy = ContentSecurityPolicy;
                 headers.XContentTypeOptions = "nosniff";
                 headers["Referrer-Policy"] = "no-referrer";
+                if (useHsts
+                    && context.Request.IsHttps
+                    && !LocalHosts.Contains(context.Request.Host.Host, StringComparer.OrdinalIgnoreCase))
+                {
+                    headers.StrictTransportSecurity = StrictTransportSecurity;
+                }
+
                 return Task.CompletedTask;
             });
             return next(context);
         });
-
-        if (!environment.IsDevelopment())
-        {
-            app.UseHsts();
-        }
-
-        return app;
     }
 }

@@ -45,6 +45,14 @@ internal static class StudioAuthentication
                 + "'common', 'organizations' and 'consumers' would let other tenants in.");
         }
 
+        // An authority would be used instead of the one made from Instance and TenantId, past the check above.
+        if (!string.IsNullOrWhiteSpace(configuration[$"{EntraSection}:Authority"]))
+        {
+            throw new InvalidOperationException(
+                $"{EntraSection}:Authority must not be set: it could let other tenants in. Set {EntraSection}:Instance "
+                + $"and {EntraSection}:TenantId.");
+        }
+
         // Requests are signed in by the cookie alone; only signing in goes to Entra, so an Entra outage stops
         // nothing else.
         services.AddAuthentication(options =>
@@ -61,6 +69,10 @@ internal static class StudioAuthentication
                 options.Cookie.HttpOnly = true;
                 options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
                 options.Cookie.SameSite = SameSiteMode.Strict;
+
+                // Roles come from the sign-in, so it ends after a working day however busy the user is.
+                options.ExpireTimeSpan = TimeSpan.FromHours(8);
+                options.SlidingExpiration = false;
             });
     }
 

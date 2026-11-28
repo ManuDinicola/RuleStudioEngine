@@ -3,7 +3,8 @@ namespace RuleStudio.Api;
 /// <summary>
 /// The SPA (the Vite build in <c>wwwroot</c>): its files as they are, and <c>index.html</c> for every other path
 /// without a file extension, so that the SPA's own routes load it. The host's own prefixes never fall back to it:
-/// what they do not map is 404 <c>not-found</c>.
+/// what they do not map is 404 <c>not-found</c>. So is a missing file, for anyone: without an endpoint of its own, the
+/// fallback policy would challenge an anonymous request for <c>/favicon.ico</c> or a script of an earlier build.
 /// </summary>
 internal static class SpaEndpoints
 {
@@ -20,6 +21,7 @@ internal static class SpaEndpoints
             }
         }
 
+        app.MapFallback("{*path:file}", () => StudioProblems.NotFound()).AllowAnonymous();
         app.MapFallbackToFile("index.html").AllowAnonymous();
         return app;
     }

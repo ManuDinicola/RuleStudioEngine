@@ -81,6 +81,46 @@ public sealed class HostTests(StudioDatabaseServer server) : IDisposable
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("/favicon.ico")]
+    [InlineData("/assets/missing.js")]
+    public async Task A_missing_file_is_404_without_signing_in(string path)
+    {
+        await using var api = new StudioApi { WebRoot = _spa.Path };
+        using var client = api.CreateAnonymousClient();
+
+        using var response = await client.GetPathAsync(path);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not-found", await response.ReadProblemTypeAsync());
+    }
+
+    [Fact]
+    public async Task An_unknown_API_path_like_a_file_still_needs_Viewer()
+    {
+        await using var api = new StudioApi { WebRoot = _spa.Path };
+        using var client = api.CreateAnonymousClient();
+
+        using var response = await client.GetPathAsync("/api/v1/missing.json");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    // The files are served before routing, so no endpoint, not even a reserved prefix's, hides them.
+    [Fact]
+    public async Task A_file_under_a_host_prefix_is_still_served()
+    {
+        Directory.CreateDirectory(Path.Combine(_spa.Path, "auth"));
+        await File.WriteAllTextAsync(
+            Path.Combine(_spa.Path, "auth", "help.txt"), "help", TestContext.Current.CancellationToken);
+        await using var api = new StudioApi { WebRoot = _spa.Path };
+        using var client = api.CreateAnonymousClient();
+
+        using var response = await client.GetPathAsync("/auth/help.txt");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Fact]
     public async Task The_OpenAPI_document_is_public_and_lists_me()
     {

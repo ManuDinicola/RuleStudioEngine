@@ -14,6 +14,11 @@ public sealed class LoginTests
     [InlineData("/auth/login?returnUrl=//evil.test/", "/")]
     [InlineData("/auth/login?returnUrl=/%5Cevil.test/", "/")]
     [InlineData("/auth/login?returnUrl=rule-sets", "/")]
+    [InlineData("/auth/login?returnUrl=/%C3%A9", "/")]
+    [InlineData("/auth/login?returnUrl=/a%20b", "/")]
+    [InlineData("/auth/login?returnUrl=/a%7Fb", "/")]
+    [InlineData("/auth/login?returnUrl=/a%0D%0Ab", "/")]
+    [InlineData("/auth/login?returnUrl=/%21~", "/!~")]
     public async Task Login_returns_to_a_local_page_only(string path, string location)
     {
         await using var api = new StudioApi();

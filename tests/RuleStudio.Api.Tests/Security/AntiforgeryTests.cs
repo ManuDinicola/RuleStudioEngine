@@ -34,6 +34,21 @@ public sealed class AntiforgeryTests
     }
 
     [Fact]
+    public async Task The_token_in_a_form_field_does_not_count()
+    {
+        await using var api = new StudioApi();
+        using var client = await api.CreateClientAsync("ann", StudioRoles.Publisher);
+        var token = Assert.Single(client.DefaultRequestHeaders.GetValues("X-XSRF-TOKEN"));
+        client.DefaultRequestHeaders.Remove("X-XSRF-TOKEN");
+        using var form = new FormUrlEncodedContent([new("__RequestVerificationToken", token)]);
+
+        using var response = await client.PostAsync(
+            new Uri("/api/v1/me", UriKind.Relative), form, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task The_token_without_its_cookie_is_400()
     {
         await using var api = new StudioApi();

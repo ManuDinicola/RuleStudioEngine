@@ -1,6 +1,10 @@
 using System.Net;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using RuleStudio.Api.Auth;
+using RuleStudio.Api.Tests.Auth;
+using RuleStudio.Application;
 
 namespace RuleStudio.Api.Tests.Security;
 
@@ -56,6 +60,49 @@ public sealed class SecurityHeaderTests : IDisposable
         Assert.Equal(
             "max-age=31536000; includeSubDomains",
             Assert.Single(response.Headers.GetValues("Strict-Transport-Security")));
+    }
+
+    // The exception handler clears the response's headers before writing the problem.
+    [Theory]
+    [InlineData(StatusCodes.Status400BadRequest)]
+    [InlineData(StatusCodes.Status413PayloadTooLarge)]
+    [InlineData(StatusCodes.Status500InternalServerError)]
+    public async Task Outside_Development_HTTPS_error_responses_carry_HSTS(int status)
+    {
+        await using var api = new StudioApi { EnvironmentName = "Production", WebRoot = _spa.Path }
+            .WithSettings(StudioApi.Entra)
+            .WithServices(services => services.AddScoped<ICurrentUser>(_ => new ThrowingUser(() =>
+                status == StatusCodes.Status500InternalServerError
+                    ? new InvalidOperationException()
+                    : new BadHttpRequestException("unreadable", status))));
+        using var client = api.CreateClient(
+            new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://studio.test/") });
+        client.DefaultRequestHeaders.TryAddWithoutValidation(
+            "Cookie", EntraCookie.For(api, "ann@contoso.test", StudioRoles.Viewer));
+
+        using var response = await client.GetPathAsync("/api/v1/me");
+
+        Assert.Equal(status, (int)response.StatusCode);
+        Assert.Equal(
+            "max-age=31536000; includeSubDomains",
+            Assert.Single(response.Headers.GetValues("Strict-Transport-Security")));
+    }
+
+    [Theory]
+    [InlineData("https://localhost/")]
+    [InlineData("https://127.0.0.1/")]
+    [InlineData("https://[::1]/")]
+    [InlineData("http://studio.test/")]
+    public async Task Localhost_and_plain_HTTP_get_no_HSTS(string address)
+    {
+        await using var api = new StudioApi { EnvironmentName = "Production", WebRoot = _spa.Path }
+            .WithSettings(StudioApi.Entra);
+        using var client = api.CreateClient(
+            new WebApplicationFactoryClientOptions { BaseAddress = new Uri(address) });
+
+        using var response = await client.GetPathAsync("/");
+
+        Assert.False(response.Headers.Contains("Strict-Transport-Security"));
     }
 
     [Fact]

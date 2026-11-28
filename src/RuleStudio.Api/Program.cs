@@ -20,7 +20,6 @@ builder.Services.AddOptions<StudioOptions>().Bind(builder.Configuration.GetSecti
 builder.Services.AddStudioAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddStudioAuthorization();
 builder.Services.AddApiAntiforgery(builder.Environment);
-builder.Services.AddSecurityHeaders();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 
@@ -36,9 +35,13 @@ var app = builder.Build();
 
 app.UseSecurityHeaders(app.Environment);
 app.UseExceptionHandler();
+app.UseStartedResponseErrors();
 
 // Before authorisation: the SPA's files are public.
 app.UseStaticFiles();
+
+// Routing after them, so that no endpoint (a fallback for missing files, say) takes a file that exists.
+app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseApiAntiforgery();

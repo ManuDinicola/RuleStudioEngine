@@ -16,6 +16,9 @@ internal static class ApiAntiforgery
         services.AddAntiforgery(options =>
         {
             options.HeaderName = HeaderName;
+
+            // The header only: the check never reads a request body.
+            options.SuppressReadingTokenFromFormBody = true;
             options.Cookie.Name = "RuleStudio.Antiforgery";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;

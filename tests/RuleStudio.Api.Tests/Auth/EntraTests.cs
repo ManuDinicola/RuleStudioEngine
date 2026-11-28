@@ -1,5 +1,4 @@
 using System.Net;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -101,7 +100,7 @@ public sealed class EntraTests
     public async Task A_signed_in_user_without_a_role_gets_403_and_no_redirect()
     {
         await using var api = EntraApi();
-        using var client = Client(api, SignedIn(api, "ann@contoso.test"));
+        using var client = Client(api, EntraCookie.For(api, "ann@contoso.test"));
 
         using var response = await client.GetPathAsync("/api/v1/me");
 
@@ -114,7 +113,7 @@ public sealed class EntraTests
     public async Task The_app_roles_of_the_token_decide_what_the_user_can_do()
     {
         await using var api = EntraApi();
-        using var client = Client(api, SignedIn(api, "ann@contoso.test", StudioRoles.Editor));
+        using var client = Client(api, EntraCookie.For(api, "ann@contoso.test", StudioRoles.Editor));
 
         using var response = await client.GetPathAsync("/api/v1/me");
 
@@ -130,7 +129,7 @@ public sealed class EntraTests
     public async Task The_antiforgery_cookie_is_http_only_secure_and_strict()
     {
         await using var api = EntraApi();
-        using var client = Client(api, SignedIn(api, "ann@contoso.test", StudioRoles.Viewer));
+        using var client = Client(api, EntraCookie.For(api, "ann@contoso.test", StudioRoles.Viewer));
 
         using var response = await client.GetPathAsync("/api/v1/me");
 
@@ -156,7 +155,7 @@ public sealed class EntraTests
     public async Task Logout_signs_out_of_the_cookie_and_Entra()
     {
         await using var api = EntraApi(withMetadata: true);
-        using var client = Client(api, SignedIn(api, "ann@contoso.test", StudioRoles.Viewer));
+        using var client = Client(api, EntraCookie.For(api, "ann@contoso.test", StudioRoles.Viewer));
 
         using var response = await client.GetPathAsync("/auth/logout");
 
@@ -167,6 +166,83 @@ public sealed class EntraTests
             cookie => cookie.StartsWith(CookieOptions(api).Cookie.Name + "=;", StringComparison.Ordinal));
     }
 
+    // The cookie is SameSite=Strict, but a sign-out answered to another site's request would still delete it and send
+    // the browser to Entra's sign-out page.
+    [Theory]
+    [InlineData("cross-site")]
+    [InlineData("same-site")]
+    public async Task Logout_asked_for_by_another_site_signs_nobody_out(string site)
+    {
+        await using var api = EntraApi(withMetadata: true);
+        using var client = Client(api, EntraCookie.For(api, "ann@contoso.test", StudioRoles.Viewer));
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Sec-Fetch-Site", site);
+
+        using var response = await client.GetPathAsync("/auth/logout");
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/", response.Headers.Location!.OriginalString);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+    }
+
+    [Theory]
+    [InlineData("same-origin")]
+    [InlineData("none")]
+    public async Task Logout_asked_for_by_Studio_or_the_user_signs_out(string site)
+    {
+        await using var api = EntraApi(withMetadata: true);
+        using var client = Client(api, EntraCookie.For(api, "ann@contoso.test", StudioRoles.Viewer));
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Sec-Fetch-Site", site);
+
+        using var response = await client.GetPathAsync("/auth/logout");
+
+        Assert.StartsWith("https://login.invalid/logout?", response.Headers.Location!.AbsoluteUri, StringComparison.Ordinal);
+        Assert.True(response.Headers.Contains("Set-Cookie"));
+    }
+
+    // Without metadata: a challenge would fail, or redirect and set cookies.
+    [Theory]
+    [InlineData("/favicon.ico")]
+    [InlineData("/assets/index-stale123.js")]
+    [InlineData("/nothing.png")]
+    public async Task A_missing_file_is_404_for_anyone_and_challenges_nobody(string path)
+    {
+        await using var api = EntraApi();
+        using var client = Client(api);
+
+        using var response = await client.GetPathAsync(path);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Null(response.Headers.Location);
+        Assert.False(response.Headers.Contains("Set-Cookie"));
+    }
+
+    [Fact]
+    public async Task The_sign_in_lasts_eight_hours_at_most()
+    {
+        await using var api = EntraApi();
+
+        var options = CookieOptions(api);
+
+        Assert.Equal(TimeSpan.FromHours(8), options.ExpireTimeSpan);
+        Assert.False(options.SlidingExpiration);
+
+        // Otherwise the ID token's lifetime would replace the cookie's.
+        Assert.False(api.Services.GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>()
+            .Get(OpenIdConnectDefaults.AuthenticationScheme).UseTokenLifetime);
+    }
+
+    [Fact]
+    public async Task An_authority_setting_stops_startup()
+    {
+        await using var api = new StudioApi { EnvironmentName = "Production" }
+            .WithSettings(StudioApi.Entra)
+            .WithSetting("AzureAd:Authority", "https://login.invalid/common/v2.0");
+
+        var failure = Assert.ThrowsAny<Exception>(() => api.Services);
+
+        Assert.Contains("AzureAd:Authority", Describe(failure), StringComparison.Ordinal);
+    }
+
     // Entra's metadata cannot be fetched ("login.invalid"). Only signing in needs it.
     [Theory]
     [InlineData("/health/live", HttpStatusCode.OK)]
@@ -175,7 +251,7 @@ public sealed class EntraTests
     public async Task Requests_that_do_not_sign_in_do_not_need_Entra(string path, HttpStatusCode status)
     {
         await using var api = EntraApi();
-        using var client = Client(api, SignedIn(api, "ann@contoso.test"));
+        using var client = Client(api, EntraCookie.For(api, "ann@contoso.test"));
 
         using var response = await client.GetPathAsync(path);
 
@@ -222,20 +298,6 @@ public sealed class EntraTests
     private static CookieAuthenticationOptions CookieOptions(StudioApi api) =>
         api.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
             .Get(CookieAuthenticationDefaults.AuthenticationScheme);
-
-    /// <summary>The sign-in cookie Studio itself would write for a user Entra signed in with these app roles.</summary>
-    private static string SignedIn(StudioApi api, string user, params string[] roles)
-    {
-        var options = CookieOptions(api);
-        var identity = new ClaimsIdentity(
-            [new Claim("preferred_username", user), .. roles.Select(role => new Claim("roles", role))],
-            "AuthenticationTypes.Federation",
-            "preferred_username",
-            "roles");
-        var ticket = new AuthenticationTicket(
-            new ClaimsPrincipal(identity), CookieAuthenticationDefaults.AuthenticationScheme);
-        return $"{options.Cookie.Name}={options.TicketDataFormat.Protect(ticket)}";
-    }
 
     private static HttpClient Client(StudioApi api, string? cookie = null)
     {
