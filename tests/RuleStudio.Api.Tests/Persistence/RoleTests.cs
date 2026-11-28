@@ -21,6 +21,82 @@ public sealed class RoleTests(StudioDatabaseServer server)
         where t.schemaname = 'rules' and has_table_privilege(r.role, format('rules.%I', t.tablename), p.privilege)
         """;
 
+    // Role | the database: connect, temporary, create | schema public: usage, create | schema rules: usage, create
+    private const string DatabaseAndSchemaRights = """
+        select r.role,
+               has_database_privilege(r.role, current_database(), 'CONNECT'),
+               has_database_privilege(r.role, current_database(), 'TEMPORARY'),
+               has_database_privilege(r.role, current_database(), 'CREATE'),
+               has_schema_privilege(r.role, 'public', 'USAGE'),
+               has_schema_privilege(r.role, 'public', 'CREATE'),
+               has_schema_privilege(r.role, 'rules', 'USAGE'),
+               has_schema_privilege(r.role, 'rules', 'CREATE')
+        from (values ('public'), ('rules_engine'), ('rules_migrator'), ('rules_studio')) r(role)
+        order by 1
+        """;
+
+    private static readonly string[] ExpectedDatabaseAndSchemaRights =
+    [
+        "public|False|False|False|False|False|False|False",
+        "rules_engine|True|False|False|False|False|True|False",
+        "rules_migrator|True|False|False|False|False|True|True",
+        "rules_studio|True|False|False|False|False|True|False",
+    ];
+
+    [Fact]
+    public async Task Public_has_nothing_and_the_roles_only_connect()
+    {
+        await using var database = await server.CreateDatabaseAsync();
+
+        var actual = await database.QueryAsync(DatabaseAndSchemaRights);
+
+        Assert.Equal(ExpectedDatabaseAndSchemaRights, actual);
+    }
+
+    [Fact]
+    public async Task Running_the_script_again_takes_away_database_schema_and_public_grants()
+    {
+        await using var database = await server.CreateDatabaseAsync();
+        await database.ExecuteAsAdminAsync("""
+            do $$ begin
+              execute format('grant connect, temporary, create on database %I to public, rules_studio, rules_engine',
+                             current_database());
+              execute format('grant temporary, create on database %I to rules_migrator', current_database());
+            end $$;
+            grant usage, create on schema public to public, rules_studio, rules_engine, rules_migrator;
+            grant usage, create on schema rules to public, rules_studio, rules_engine;
+            grant select on all tables in schema rules to public;
+            """);
+
+        await server.ApplyRolesAsync(database);
+
+        Assert.Equal(ExpectedDatabaseAndSchemaRights, await database.QueryAsync(DatabaseAndSchemaRights));
+        Assert.Equal(ExpectedPrivileges(), (await database.QueryAsync(Privileges)).Order(StringComparer.Ordinal));
+        Assert.Empty(await database.QueryAsync("""
+            select relname from pg_class
+            where relnamespace = 'rules'::regnamespace and relkind = 'r' and has_table_privilege('public', oid, 'SELECT')
+            """));
+    }
+
+    [Theory]
+    [InlineData("alter role rules_engine superuser")]
+    [InlineData("alter role rules_studio createdb")]
+    [InlineData("alter role rules_studio createrole")]
+    [InlineData("alter role rules_migrator replication")]
+    [InlineData("alter role rules_engine bypassrls")]
+    [InlineData("grant pg_read_all_data to rules_engine")]
+    [InlineData("grant rules_migrator to rules_studio")]
+    public async Task The_script_refuses_a_role_that_can_do_more(string widening)
+    {
+        await using var database = await server.CreateDatabaseAsync();
+
+        var error = await Assert.ThrowsAsync<PostgresException>(
+            () => server.RunRolesScriptAfterAsync(database, widening));
+
+        Assert.Equal(PostgresErrorCodes.RaiseException, error.SqlState);
+        Assert.Contains("rules_", error.MessageText, StringComparison.Ordinal);
+    }
+
     private static IEnumerable<string> ExpectedPrivileges() => Tables
         .SelectMany(table => CrudPrivileges
             .Select(privilege => $"rules_studio|{table}|{privilege}"))
@@ -89,6 +165,9 @@ public sealed class RoleTests(StudioDatabaseServer server)
     [InlineData(StudioDatabase.Studio, "create table rules.other (id int)")]
     [InlineData(StudioDatabase.Studio, "alter table rules.rule_set add column other int")]
     [InlineData(StudioDatabase.Studio, "select * from rules.__ef_migrations_history")]
+    [InlineData(StudioDatabase.Studio, "create temporary table other (id int)")]
+    [InlineData(StudioDatabase.Engine, "create temporary table other (id int)")]
+    [InlineData(StudioDatabase.Migrator, "create table public.other (id int)")]
     public async Task A_role_is_refused_what_it_was_not_given(string role, string sql)
     {
         await using var database = await server.CreateDatabaseAsync();

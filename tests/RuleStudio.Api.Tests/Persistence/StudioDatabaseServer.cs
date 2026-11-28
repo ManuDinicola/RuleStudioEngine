@@ -55,8 +55,7 @@ public sealed class StudioDatabaseServer : IAsyncLifetime
     /// <summary>Runs <c>deploy/db/roles.sql</c>, then gives the roles the test password, as a deployment does.</summary>
     internal async Task ApplyRolesAsync(StudioDatabase database)
     {
-        var script = await File.ReadAllTextAsync(
-            Path.Combine(AppContext.BaseDirectory, "deploy", "roles.sql"), TestContext.Current.CancellationToken);
+        var script = await ReadRolesScriptAsync();
         await _roles.WaitAsync(TestContext.Current.CancellationToken);
         try
         {
@@ -72,4 +71,25 @@ public sealed class StudioDatabaseServer : IAsyncLifetime
             _roles.Release();
         }
     }
+
+    /// <summary>
+    /// Widens a role and then runs the script, in one transaction. The script has to fail: the transaction is then
+    /// never committed, which matters because roles belong to the whole server, which other tests share.
+    /// </summary>
+    internal async Task RunRolesScriptAfterAsync(StudioDatabase database, string widening)
+    {
+        var script = await ReadRolesScriptAsync();
+        await _roles.WaitAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await database.ExecuteAsAdminAsync($"begin;\n{widening};\n{script}");
+        }
+        finally
+        {
+            _roles.Release();
+        }
+    }
+
+    private static Task<string> ReadRolesScriptAsync() => File.ReadAllTextAsync(
+        Path.Combine(AppContext.BaseDirectory, "deploy", "roles.sql"), TestContext.Current.CancellationToken);
 }

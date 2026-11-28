@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
 
+# The rules engine. Rule Studio has Dockerfile.studio, its database migrations Dockerfile.migrate.
+
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /source
 
@@ -12,7 +14,12 @@ COPY src/RulesEngine.Infrastructure/RulesEngine.Infrastructure.csproj src/RulesE
 COPY src/RulesEngine.Api/RulesEngine.Api.csproj src/RulesEngine.Api/
 RUN dotnet restore src/RulesEngine.Api/RulesEngine.Api.csproj
 
-COPY src/ src/
+# The engine's sources only: a change to Rule Studio leaves this image as it is.
+COPY src/RulesEngine.Domain/ src/RulesEngine.Domain/
+COPY src/RulesEngine.Application/ src/RulesEngine.Application/
+COPY src/RulesEngine.Rules/ src/RulesEngine.Rules/
+COPY src/RulesEngine.Infrastructure/ src/RulesEngine.Infrastructure/
+COPY src/RulesEngine.Api/ src/RulesEngine.Api/
 RUN dotnet publish src/RulesEngine.Api/RulesEngine.Api.csproj \
     --configuration Release --no-restore --output /publish -p:UseAppHost=false
 

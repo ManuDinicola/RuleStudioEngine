@@ -43,6 +43,8 @@ builder.Services.AddOptions<StudioOptions>()
 builder.Services.AddStudioAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddStudioAuthorization();
 builder.Services.AddApiAntiforgery(builder.Environment);
+builder.Services.AddKeyStorage(builder.Configuration);
+builder.Services.AddTrustedProxies(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddRuleSets();
@@ -69,6 +71,8 @@ builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tag
 
 var app = builder.Build();
 
+// First: everything after it sees the scheme the caller used, not the proxy's.
+app.UseTrustedProxies();
 app.UseSecurityHeaders(app.Environment);
 app.UseExceptionHandler();
 app.UseStartedResponseErrors();

@@ -9,3 +9,7 @@
 .vs/
 **/node_modules/
 src/RuleStudio.Api/wwwroot/
+# Local secrets, results and tools never belong in an image.
+**/.env
+artifacts/
+benchmarks/**/BenchmarkDotNet.Artifacts/
