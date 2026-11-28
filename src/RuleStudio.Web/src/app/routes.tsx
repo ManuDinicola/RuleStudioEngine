@@ -1,5 +1,7 @@
+import { lazy, Suspense } from 'react';
 import type { RouteObject } from 'react-router';
 import { CodeRulesPage } from '@/catalog/CodeRulesPage';
+import { Loading } from '@/components/Loading';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { RuleSetPlaceholderPage } from '@/pages/RuleSetPlaceholderPage';
@@ -8,6 +10,15 @@ import { RuleSetPage } from '@/rule-sets/RuleSetPage';
 import { RuleSetListPage } from '@/rule-sets/RuleSetListPage';
 import { Layout } from '@/shell/Layout';
 import { strings } from '@/strings';
+
+const ConditionsPage = lazy(async () => ({
+    default: (await import('@/conditions/ConditionsPage')).ConditionsPage,
+}));
+const conditions = (
+    <Suspense fallback={<Loading />}>
+        <ConditionsPage />
+    </Suspense>
+);
 
 export const routes: RouteObject[] = [
     {
@@ -20,7 +31,8 @@ export const routes: RouteObject[] = [
                 path: '/rule-sets/:id/versions/:version',
                 element: <RuleSetPlaceholderPage title={strings.pages.version} />,
             },
-            { path: '/conditions', element: <PlaceholderPage title={strings.nav.conditions} /> },
+            { path: '/conditions', element: conditions },
+            { path: '/conditions/:id', element: conditions },
             { path: '/code-rules', element: <CodeRulesPage /> },
             { path: '/audit', element: <PlaceholderPage title={strings.nav.audit} /> },
             { path: '*', element: <NotFoundPage /> },
