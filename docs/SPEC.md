@@ -2,6 +2,10 @@
 
 > Draft v1 · 2026-11-27 · Audience: Claude Code (implementer) and the dev team.
 
+> **Changed by SPEC 2.** [SPEC 2, section 3](SPEC-2.md#3-changes-to-spec-1-engine) changes this specification in points
+> D1 to D12 (conditions, node ids, context schemas, rule sets from PostgreSQL, authentication and more). Where the two
+> differ, SPEC 2 applies. For example, "no database" and "no UI" below no longer hold.
+
 ---
 
 ## 0. Instructions for the implementer

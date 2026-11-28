@@ -1,8 +1,14 @@
 # Rules Engine
 
-A stateless .NET 10 service that evaluates a JSON context against an ordered set of business rules combined with
-`and`, `or`, `xor` and `not`, and returns a decision with its trace. Rules are code; configuration only combines and
-parameterises them. The full specification is in [docs/SPEC.md](docs/SPEC.md).
+Two services:
+
+- **The rules engine**, a stateless .NET 10 service that evaluates a JSON context against an ordered set of business
+  rules combined with `and`, `or`, `xor` and `not`, and returns a decision with its trace. Rules are code, or no-code
+  [conditions](#conditions); rule sets combine and parameterise them. It reads rule sets from files or from
+  PostgreSQL. Specification: [docs/SPEC.md](docs/SPEC.md).
+- **Rule Studio**, a web app with an API to build, test and publish those rule sets into PostgreSQL. The engine does
+  every evaluation. Specification: [docs/SPEC-2.md](docs/SPEC-2.md). User guide:
+  [docs/rule-studio.md](docs/rule-studio.md).
 
 ## Rule Studio with docker compose
 
@@ -299,6 +305,12 @@ folder. The connection string is `ConnectionStrings:RulesEngine` (environment va
 - It reloads everything on each notification on channel `rules_changed` (any payload), after each reconnection of
   that listening connection, and every `PollSeconds` in case a notification was lost. A change is served within 5
   seconds of the `NOTIFY`.
+- A TCP connection to PostgreSQL that is dropped silently (for example by a firewall) raises no error at once, and
+  notifications sent on it are lost. Until the engine notices, only the poll picks up changes, so a publish can take
+  up to `PollSeconds` (60 by default) to be served, not 5 seconds. The listening connection sends a keepalive after
+  30 seconds of silence (change it with `Keepalive` in the connection string); in one local test, with a proxy that
+  stopped passing data, the engine noticed after about 1 minute and reconnected. The automated tests do not cover this
+  case.
 - A version that fails validation, for example because a rule it uses was removed, is logged, counted in
   `rules.ruleset.invalid` and answers `503` `ruleset-unavailable`. The rest keeps working. If it is the highest
   version, requests without a version get `503` too: a lower version is never served in its place.
@@ -474,13 +486,42 @@ Run it on a clean copy of the repository, so that Windows and Linux build output
 
 ### Deploying Rule Studio
 
-**Not tried against a real tenant, proxy or managed database**: only the compose stack above has been run.
+**Sign-in with Entra ID against a real tenant, a TLS proxy and managed PostgreSQL are untested.** Only the compose
+stack above has been run. Tests cover Entra sign-in with local test data, and trusted proxies with a faked caller
+address.
 
 | Image | Build | Holds |
 |---|---|---|
 | Engine | `docker build -t rules-engine .` | The engine, as above; set `RulesEngine__RuleSetSource=Postgres` |
 | Studio | `docker build -f Dockerfile.studio -t rule-studio .` | API and SPA; chiseled, non-root, plain HTTP on 8080 |
 | Migrations | `docker build -f Dockerfile.migrate -t rule-studio-migrate .` | The EF Core migration bundle |
+
+#### Database roles
+
+One database holds schema `rules`. `deploy/db/roles.sql` creates these roles, without passwords:
+
+| Role | Used by | Rights |
+|---|---|---|
+| `rules_migrator` | The migration bundle only | Owns schema `rules` |
+| `rules_studio` | Studio | `select`, `insert`, `update`, `delete` on the tables of `rules` (not the migration history) |
+| `rules_engine` | The engine | `select` on `rules.rule_set` and `rules.rule_set_version` only |
+
+Each may connect to the database. The engine also needs `RulesEngine__RuleSetSource=Postgres`,
+`ConnectionStrings__RulesEngine` and, in Production, [Entra ID](#authentication) so that Studio can call it.
+
+#### Migrations
+
+Studio never changes the database schema at startup. The migration bundle does: one executable that applies the
+missing migrations. Use the migrations image above, or build the bundle with the .NET SDK:
+
+```sh
+deploy/db/build-migration-bundle.sh linux-x64    # writes artifacts/efbundle
+```
+
+`deploy/db/build-migration-bundle.ps1` is the PowerShell version; it has not been run since its last change. The
+bundle also accepts `--connection`, but a password given as an argument shows in the process list.
+
+#### Order of a release
 
 For every release, before the new Studio starts:
 
@@ -506,6 +547,30 @@ Studio's settings, as environment variables. Leave `ASPNETCORE_ENVIRONMENT` unse
 | `RuleStudio__DataProtection__KeysPath` | The folder of the Data Protection keys, `/keys` in the image: a volume that all instances share. Without it, a replaced container signs everyone out |
 | `RuleStudio__TrustedProxies__0`, `__1`, ... | The proxies that end TLS: IP addresses, or networks such as `10.1.0.0/16` |
 | `AllowedHosts` | Studio's public host name |
+| `RuleStudio__RequireFourEyes` | Whether the last editor of a draft is barred from publishing it. Not set: `true` in Production only |
+| `RuleStudio__RequireTestCasesToPublish` | Whether publishing needs at least one test case. Not set: `true` |
+| `RuleStudio__Engine__TimeoutSeconds` | How long a call to the engine may take (1 to 600, default 10) |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Turns on export of traces and metrics, as for the [engine](#observability-and-privacy). The service name is `rule-studio` unless `OTEL_SERVICE_NAME` is set |
+
+#### Entra app roles
+
+These steps have not been tried against a tenant.
+
+1. In Studio's app registration (one tenant), add the redirect URI `https://<public host>/signin-oidc` and a client
+   credential.
+2. Define three app roles for users and groups, with exactly these values (case matters):
+
+   | App role | May |
+   |---|---|
+   | `RuleStudio.Viewer` | Read, check and test |
+   | `RuleStudio.Editor` | Also change rule sets, drafts, test cases and conditions |
+   | `RuleStudio.Publisher` | Also publish, retire and archive rule sets |
+
+3. Assign users or groups to the roles. A higher role includes the lower ones. A signed-in user without a role gets
+   `403`.
+4. In the [engine's registration](#authentication), grant the app role `RulesEngine.Studio` to Studio's identity.
+
+The [user guide](docs/rule-studio.md#roles) says what each role can do on screen.
 
 - **Behind a TLS proxy**, name it in `RuleStudio__TrustedProxies`. Only from those addresses does Studio take
   `X-Forwarded-Proto` and `X-Forwarded-For`; without that it takes requests for plain HTTP, and changes fail. Only
@@ -536,6 +601,9 @@ The inline p95 varied between runs on the same machine. The rules measured are t
 plan to High performance while it runs.
 
 ## Rule Studio web app
+
+Browser tests of the whole stack, with a compose project of their own, are in
+[tests/RuleStudio.Web.E2E](tests/RuleStudio.Web.E2E/README.md).
 
 The SPA is in `src/RuleStudio.Web` (React, TypeScript, Vite). It needs Node.js 24. The Studio host serves its build
 from `src/RuleStudio.Api/wwwroot`, which is not committed:
@@ -587,6 +655,11 @@ script and nothing from another origin, so every asset is part of the build.
 | `RulesEngine.Rules` | The rules and their records. References only Domain. |
 | `RulesEngine.Infrastructure` | JSON reading, binding and schemas, rule and context schema registries, rule-set loading and reload |
 | `RulesEngine.Api` | Endpoints, errors, health, telemetry, composition |
+| `RuleStudio.Domain` | Studio's model: rule sets, canvas graphs, conditions, test cases |
+| `RuleStudio.Application` | Studio's use cases and ports, such as validation and publishing |
+| `RuleStudio.Infrastructure` | PostgreSQL (EF Core, migrations) and the engine client |
+| `RuleStudio.Api` | Studio's endpoints, sign-in and security; serves the web app |
+| `RuleStudio.Web` | The web app (React) |
 
 Architecture tests enforce the references and that rules use no network or database library.
 

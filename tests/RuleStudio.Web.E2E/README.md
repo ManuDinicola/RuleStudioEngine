@@ -46,6 +46,13 @@ run from the repository root:
 docker compose -p rulestudio-e2e -f docker-compose.yml -f tests/RuleStudio.Web.E2E/compose.e2e.yml down -v
 ```
 
+## Pictures of the user guide
+
+`npm run screenshots` starts a new stack in the same way, runs `screenshots/user-guide.spec.ts` in Chromium and writes
+the pictures of the [user guide](../../docs/rule-studio.md) to `docs/images/rule-studio/`. The variables above apply.
+It uses fixed ids, so it needs a new database: it fails a second time on the same stack. `npm run e2e` does not run
+it.
+
 ## Helpers
 
 - `helpers/fixtures.ts`: `test` with `guard`, `api`, `unique`, `openAs(user, role, baseURL?)`; `signIn`, `roles`.
