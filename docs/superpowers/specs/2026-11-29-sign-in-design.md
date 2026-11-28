@@ -5,6 +5,14 @@ It changes SPEC 2 section 13 (Authentication, Authorisation, Studio to engine) a
 
 Marks: **[you]** = chosen by the product owner. **[proposed]** = my choice, please check it.
 
+## Delivery rule
+
+**Never merge to `main`.** **[you]** This covers this spec, its plan and its code. All work stays on branches:
+task branches may be merged into the feature branch of this spec (`spec3/sign-in-design`, or one made from it),
+never into `main`, and nothing is pushed. Only the product owner merges to `main`. The implementation plan must
+repeat this rule in its global constraints, and every task instruction to an agent must include it. It replaces
+the merge-after-each-task practice used for SPEC 2.
+
 ## 1. Intent
 
 Rule Studio and the engine must work with Entra ID or another standard identity provider, with JWT tokens, and
