@@ -50,7 +50,7 @@ public static class ExpressionImporter
             return Failed(problems, null, "definition", "must be a JSON object");
         }
 
-        CheckMembers(problems, null, "definition", definition, null);
+        _ = CheckMembers(problems, null, "definition", definition, null);
         var top = Members(definition);
         var contextSchema = ReadText(problems, null, top, "contextSchema", "contextSchema", required: true);
 
@@ -100,24 +100,31 @@ public static class ExpressionImporter
     }
 
     // Reports member names that cannot be read, repeated names, and (when known is given) unknown names.
-    private static void CheckMembers(List<Problem> problems, string? nodeId, string location, JsonElement element, string[]? known)
+    // Returns whether there were none: problems past the cap are dropped, so the count cannot tell.
+    private static bool CheckMembers(List<Problem> problems, string? nodeId, string location, JsonElement element, string[]? known)
     {
+        var valid = true;
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var property in element.EnumerateObject())
         {
             if (!JsonInput.TryReadName(property, out var name))
             {
                 Add(problems, nodeId, location, "a member name " + JsonInput.BadText);
+                valid = false;
             }
             else if (!names.Add(name))
             {
                 Add(problems, nodeId, location, $"has the member '{JsonInput.Echo(name)}' twice");
+                valid = false;
             }
             else if (known is not null && !known.Contains(name, StringComparer.Ordinal))
             {
                 Add(problems, nodeId, $"{location}.{JsonInput.Echo(name)}", "is not a known field");
+                valid = false;
             }
         }
+
+        return valid;
     }
 
     // The members whose names can be read, the first of each name. Lookups never decode names, so they cannot throw.
@@ -248,15 +255,15 @@ public static class ExpressionImporter
             switch (kind)
             {
                 case "rule":
-                    CheckMembers(problems, id, location, element, RuleMembers);
+                    _ = CheckMembers(problems, id, location, element, RuleMembers);
                     node = ReadRule(members, location, id);
                     break;
                 case "condition":
-                    CheckMembers(problems, id, location, element, ConditionNodeMembers);
+                    _ = CheckMembers(problems, id, location, element, ConditionNodeMembers);
                     node = ReadCondition(members, location, id);
                     break;
                 case GateOperators.And or GateOperators.Or or GateOperators.Xor or GateOperators.Not:
-                    CheckMembers(problems, id, location, element, GroupMembers);
+                    _ = CheckMembers(problems, id, location, element, GroupMembers);
                     node = new GraphNode(string.Empty, GraphNodeTypes.Gate, Origin, kind, null, null, null);
                     children = ReadChildren(members, location, id);
                     break;
@@ -307,8 +314,8 @@ public static class ExpressionImporter
                 return null;
             }
 
-            var count = problems.Count;
-            CheckMembers(problems, id, location, condition, ConditionMembers);
+            // Validity is tracked here, not by counting problems: past the cap they are dropped.
+            var valid = CheckMembers(problems, id, location, condition, ConditionMembers);
             var fields = Members(condition);
             var conditionId = ReadText(problems, id, fields, "id", location + ".id", required: true);
             if (!fields.TryGetValue("version", out var versionElement)
@@ -316,6 +323,7 @@ public static class ExpressionImporter
                 || !versionElement.TryGetInt32(out var version))
             {
                 Add(problems, id, location + ".version", "must be a whole number");
+                valid = false;
                 version = 0;
             }
 
@@ -332,13 +340,15 @@ public static class ExpressionImporter
             if (!fields.TryGetValue("clauses", out var clauses) || clauses.ValueKind != JsonValueKind.Array)
             {
                 Add(problems, id, location + ".clauses", "must be an array");
+                valid = false;
             }
             else if (JsonInput.ContentProblem(clauses) is { } problem)
             {
                 Add(problems, id, location + ".clauses", problem);
+                valid = false;
             }
 
-            if (problems.Count > count || conditionId is null || match is null)
+            if (!valid || conditionId is null || match is null)
             {
                 return null;
             }

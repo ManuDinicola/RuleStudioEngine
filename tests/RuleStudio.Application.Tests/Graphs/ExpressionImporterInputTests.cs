@@ -119,6 +119,26 @@ public sealed class ExpressionImporterInputTests
         Assert.Equal(GraphShapeCheck.MaxProblems, result.Problems.Count);
     }
 
+    [Theory]
+    [InlineData("""{ "id": "c", "version": 1, "match": "all" }""")]
+    [InlineData("""{ "id": "c", "version": 1, "match": "all", "clauses": {} }""")]
+    [InlineData("""{ "id": "c", "version": 1, "match": "all", "clauses": [ { "a": 1, "a": 2 } ] }""")]
+    [InlineData("""{ "id": "c", "version": 1, "match": "all", "clauses": [], "clauses": [] }""")]
+    public void A_bad_condition_after_the_problem_cap_is_still_rejected(string condition)
+    {
+        // 99 bad children, then a condition whose unknown member is the 100th problem, so its own problems are dropped.
+        var bad = Enumerable.Range(1, 99).Select(i => $$"""{ "kind": "nope", "order": {{i}} }""");
+        var last = $$"""{ "kind": "condition", "order": 100, "extra": 1, "condition": {{condition}} }""";
+        var json = $$"""{ "contextSchema": "s", "expression": { "kind": "and", "children": [ {{string.Join(", ", bad)}}, {{last}} ] } }""";
+
+        var result = ExpressionImporter.Import(Parse(json));
+
+        Assert.Null(result.Graph);
+        Assert.Empty(result.Conditions);
+        Assert.Equal(GraphShapeCheck.MaxProblems, result.Problems.Count);
+        Assert.Equal("expression.children[99].extra: is not a known field", result.Problems[^1].Message);
+    }
+
     [Fact]
     public void Echoed_values_are_truncated()
     {
