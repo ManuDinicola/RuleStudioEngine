@@ -12,7 +12,7 @@ async function open() {
     renderApp('/rule-sets/loan');
     const palette = await screen.findByRole('complementary', { name: 'Palette' });
     await within(palette).findByRole('button', { name: 'Add Country in list' });
-    await within(palette).findByRole('button', { name: 'Add Applicant is an adult' });
+    await within(palette).findByRole('button', { name: 'Add Applicant is an adult v2' });
     return { requests, palette, user: userEvent.setup() };
 }
 
@@ -49,7 +49,7 @@ describe('editor palette', () => {
         const { user } = await open();
         expect(nodes()).toHaveLength(1);
         expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
-        button('Add Applicant is an adult').focus();
+        button('Add Applicant is an adult v2').focus();
         await user.keyboard('{Enter}');
         expect(nodes()).toHaveLength(2);
         expect(nodes()[1]).toHaveTextContent('applicant.age >= 18');

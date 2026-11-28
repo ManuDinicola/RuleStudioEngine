@@ -141,11 +141,14 @@ function PaletteButton({
     onAdd: (item: PaletteItem) => void;
 }) {
     const gate = item.group === 'gates';
+    const name = gate ? text.gate(item.label) : item.label;
+    const version = item.version === undefined ? undefined : strings.ruleSets.version(item.version);
     return (
         <button
             type="button"
             draggable
-            aria-label={text.add(gate ? text.gate(item.label) : item.label)}
+            // The accessible name holds all the text the button shows, in its order (WCAG 2.5.3).
+            aria-label={text.add(version === undefined ? name : `${name} ${version}`)}
             title={item.detail}
             className={cn(
                 'flex w-full cursor-grab items-center gap-1.5 border px-2.5 py-1.5 text-left text-sm transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:cursor-grabbing',
@@ -160,10 +163,10 @@ function PaletteButton({
             }}
         >
             <span className={cn('truncate', !gate && 'flex-1 font-medium')}>{item.label}</span>
-            {item.version !== undefined && (
-                <span className="text-xs text-muted-foreground">
-                    {strings.ruleSets.version(item.version)}
-                </span>
+            {/* The space is for what reads the text: the gap seen between the two is the layout's. */}
+            {version !== undefined && ' '}
+            {version !== undefined && (
+                <span className="text-xs text-muted-foreground">{version}</span>
             )}
             {item.deprecated && (
                 <TriangleAlertIcon
