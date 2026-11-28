@@ -1,5 +1,6 @@
 extern alias engine;
 
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,9 +18,15 @@ internal sealed class EngineInMemory : IAsyncDisposable
 {
     private readonly WebApplicationFactory<engine::Program> _engine;
 
-    public EngineInMemory(string? failingRule = null, TimeProvider? time = null)
+    public EngineInMemory(
+        string? failingRule = null, TimeProvider? time = null, Action<IWebHostBuilder>? configureEngine = null)
     {
-        var factory = new WebApplicationFactory<engine::Program>();
+        WebApplicationFactory<engine::Program> factory = new();
+        if (configureEngine is not null)
+        {
+            factory = factory.WithWebHostBuilder(configureEngine);
+        }
+
         _engine = failingRule is null
             ? factory
             : factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
@@ -44,6 +51,9 @@ internal sealed class EngineInMemory : IAsyncDisposable
     public List<string> Requests { get; } = [];
 
     public IEngineClient Client => Studio.Services.GetRequiredService<IEngineClient>();
+
+    /// <summary>A client of the engine itself, as an application that asks for decisions.</summary>
+    public HttpClient CreateEngineClient() => _engine.CreateClient();
 
     public async ValueTask DisposeAsync()
     {

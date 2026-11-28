@@ -20,6 +20,12 @@ public interface IConditionStore
     /// </summary>
     Task<Condition?> LockAsync(string id, CancellationToken ct);
 
+    /// <summary>
+    /// The headers of these conditions, locked in id order until the transaction that is already open ends: none of
+    /// them can be archived or get a new version meanwhile. Others can take the same lock.
+    /// </summary>
+    Task<IReadOnlyList<Condition>> LockSharedAsync(IReadOnlyCollection<string> ids, CancellationToken ct);
+
     /// <summary>The versions of a condition, newest first.</summary>
     Task<IReadOnlyList<ConditionVersion>> GetVersionsAsync(string id, CancellationToken ct);
 

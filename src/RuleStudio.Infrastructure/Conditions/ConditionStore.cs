@@ -53,6 +53,22 @@ internal sealed class ConditionStore(RuleStudioDbContext context) : IConditionSt
         return rows.SingleOrDefault();
     }
 
+    public async Task<IReadOnlyList<Condition>> LockSharedAsync(
+        IReadOnlyCollection<string> ids, CancellationToken ct)
+    {
+        if (context.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("A shared condition lock needs the caller's transaction.");
+        }
+
+        string[] wanted = [.. ids];
+        return await context.Conditions
+            .FromSql($"select * from rules.condition where id = any({wanted}) order by id for share")
+            .AsNoTracking()
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+    }
+
     public async Task<IReadOnlyList<ConditionVersion>> GetVersionsAsync(string id, CancellationToken ct) =>
         await context.ConditionVersions.AsNoTracking()
             .Where(version => version.ConditionId == id)

@@ -54,6 +54,35 @@ internal sealed class RuleSetStore(RuleStudioDbContext context) : IRuleSetStore
     public Task<RuleSet?> FindAsync(string id, CancellationToken ct) =>
         context.RuleSets.SingleOrDefaultAsync(ruleSet => ruleSet.Id == id, ct);
 
+    // The queries with a lock are not composed over, so that the lock stays on the statement itself. In the read
+    // committed isolation level, a lock that had to wait gives the row as it was committed meanwhile.
+    public Task<RuleSet?> LockAsync(string id, CancellationToken ct) =>
+        LockSetAsync($"select * from rules.rule_set where id = {id} for update", ct);
+
+    public Task<RuleSet?> LockSharedAsync(string id, CancellationToken ct) =>
+        LockSetAsync($"select * from rules.rule_set where id = {id} for share", ct);
+
+    public async Task<RuleSetDraft?> LockDraftAsync(string id, CancellationToken ct)
+    {
+        RequireTransaction();
+
+        // The row version is a system column, which "*" leaves out.
+        var rows = await context.Drafts
+            .FromSql($"select *, xmin from rules.rule_set_draft where rule_set_id = {id} for update")
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        return rows.SingleOrDefault();
+    }
+
+    public Task<RuleSetVersion?> FindVersionForChangeAsync(string id, int version, CancellationToken ct) =>
+        context.Versions.SingleOrDefaultAsync(item => item.RuleSetId == id && item.Version == version, ct);
+
+    public async Task<IReadOnlyList<RuleSetVersion>> FindPublishedForChangeAsync(string id, CancellationToken ct) =>
+        await context.Versions
+            .Where(version => version.RuleSetId == id && version.Status == RuleSetVersionStatus.Published)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
     public Task<RuleSetDraft?> FindDraftAsync(string id, CancellationToken ct) =>
         context.Drafts.SingleOrDefaultAsync(draft => draft.RuleSetId == id, ct);
 
@@ -71,6 +100,8 @@ internal sealed class RuleSetStore(RuleStudioDbContext context) : IRuleSetStore
 
     public void Add(RuleSetDraft draft) => context.Drafts.Add(draft);
 
+    public void Add(RuleSetVersion version) => context.Versions.Add(version);
+
     public void Remove(RuleSetDraft draft) => context.Drafts.Remove(draft);
 
     public async Task RemoveWithContentAsync(RuleSet ruleSet, CancellationToken ct)
@@ -87,12 +118,19 @@ internal sealed class RuleSetStore(RuleStudioDbContext context) : IRuleSetStore
         context.RuleSets.Remove(ruleSet);
     }
 
-    public async Task<bool> TrySaveAsync(CancellationToken ct)
+    public Task<bool> TrySaveAsync(CancellationToken ct) => SaveAsync(null, ct);
+
+    public Task<bool> TrySaveAndNotifyAsync(string ruleSetId, CancellationToken ct)
+    {
+        RequireTransaction();
+        return SaveAsync(ruleSetId, ct);
+    }
+
+    private async Task<bool> SaveAsync(string? changedRuleSet, CancellationToken ct)
     {
         try
         {
             await context.SaveChangesAsync(ct).ConfigureAwait(false);
-            return true;
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -104,6 +142,40 @@ internal sealed class RuleSetStore(RuleStudioDbContext context) : IRuleSetStore
         })
         {
             return false;
+        }
+
+        if (changedRuleSet is not null)
+        {
+            // The channel the engine listens on. PostgreSQL delivers it at the commit.
+            await context.Database
+                .ExecuteSqlAsync($"select pg_notify('rules_changed', {changedRuleSet})", ct)
+                .ConfigureAwait(false);
+        }
+
+        if (context.Database.CurrentTransaction is { } transaction)
+        {
+            // Not cancelled: a caller who gave up must not be left guessing whether it was written.
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            await transaction.DisposeAsync().ConfigureAwait(false);
+        }
+
+        return true;
+    }
+
+    private async Task<RuleSet?> LockSetAsync(FormattableString query, CancellationToken ct)
+    {
+        // Read again under the lock: EF would otherwise give back what it already holds, however old.
+        context.ChangeTracker.Clear();
+        await context.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+        var rows = await context.RuleSets.FromSql(query).ToListAsync(ct).ConfigureAwait(false);
+        return rows.SingleOrDefault();
+    }
+
+    private void RequireTransaction()
+    {
+        if (context.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("The rule set must be locked first.");
         }
     }
 

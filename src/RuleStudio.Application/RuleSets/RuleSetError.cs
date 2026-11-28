@@ -23,4 +23,13 @@ public enum RuleSetError
 
     /// <summary>The engine rejects the context.</summary>
     ContextInvalid,
+
+    /// <summary>A test case does not give what is expected, so the draft cannot be published.</summary>
+    TestsFailed,
+
+    /// <summary>The rule set has no test case, so it cannot be published.</summary>
+    TestsRequired,
+
+    /// <summary>The user was the last to edit the draft, so someone else has to publish it.</summary>
+    FourEyesRequired,
 }

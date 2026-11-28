@@ -78,6 +78,7 @@ public sealed class RoleTests
     [Theory]
     [InlineData("Development", false)]
     [InlineData("Production", true)]
+    [InlineData("Staging", false)]
     public async Task Four_eyes_is_on_except_in_Development(string environment, bool fourEyes)
     {
         await using var api = new StudioApi { EnvironmentName = environment }.WithSettings(StudioApi.Entra);
