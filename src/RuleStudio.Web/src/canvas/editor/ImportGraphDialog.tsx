@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Graph } from '@/canvas/types';
+import { JsonEditor } from '@/components/json-editor/JsonEditor';
 import { ProblemAlert } from '@/components/ProblemAlert';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,7 +13,6 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { Textarea } from '@/components/ui/textarea';
 import { strings } from '@/strings';
 import { checkConditions } from './check-conditions';
 import { readImport } from './graph-import';
@@ -55,14 +55,11 @@ export function ImportGraphDialog({
                     <DialogTitle>{text.importTitle}</DialogTitle>
                     <DialogDescription>{text.importDescription}</DialogDescription>
                 </DialogHeader>
-                <Textarea
-                    aria-label={text.importField}
+                <JsonEditor
+                    className="h-64"
+                    label={text.importField}
                     value={json}
-                    spellCheck={false}
-                    className="field-sizing-fixed h-64 font-mono text-xs"
-                    onChange={(event) => {
-                        setJson(event.target.value);
-                    }}
+                    onChange={setJson}
                 />
                 {read.error && <ProblemAlert title={text.importFailed} error={read.error} />}
                 <DialogFooter>

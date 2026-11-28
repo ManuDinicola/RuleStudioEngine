@@ -6,6 +6,8 @@ const keyOwners = [
     'textarea',
     'select',
     '[contenteditable]:not([contenteditable="false"])',
+    // Monaco does not always type into a text box.
+    '.monaco-editor',
     '[role="dialog"]',
     '[role="alertdialog"]',
     '[role="menu"]',

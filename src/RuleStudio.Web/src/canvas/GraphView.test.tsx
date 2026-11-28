@@ -35,6 +35,9 @@ describe('GraphView', () => {
             />,
         );
         expect(screen.getByText('FALSE')).toBeInTheDocument();
-        expect(screen.getByTitle('not run')).toHaveAttribute('data-result', 'Skipped');
+        const reason = screen.getByRole('tooltip', { hidden: true });
+        expect(reason).toHaveTextContent('not run');
+        expect(reason.closest('[data-result]')).toHaveAttribute('data-result', 'Skipped');
+        expect(screen.getByText('Skipped')).toBeInTheDocument();
     });
 });

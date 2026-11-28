@@ -1,10 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ApiError } from '@/api/api-error';
 import { api } from '@/api/client';
 import { expectData } from '@/api/expect-data';
+import { ContextProblemAlert } from '@/components/ContextProblemAlert';
 import { Field } from '@/components/Field';
-import { ProblemAlert } from '@/components/ProblemAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -165,27 +164,10 @@ export function QuickTest({
                         </p>
                     )}
                 </div>
-                {current && run.error && <TestError error={run.error} />}
+                {current && run.error && (
+                    <ContextProblemAlert title={text.failed} error={run.error} />
+                )}
             </form>
         </section>
-    );
-}
-
-/** Also lists the members of a context the engine refused. */
-function TestError({ error }: { error: Error }) {
-    const errors = error instanceof ApiError ? asObject(error.body)?.errors : undefined;
-    return (
-        <>
-            <ProblemAlert title={text.failed} error={error} />
-            {Array.isArray(errors) && (
-                <ul className="list-disc pl-5 text-sm text-destructive">
-                    {(errors as { field?: string; message?: string }[]).map((one, index) => (
-                        <li key={index}>
-                            {one.field}: {one.message}
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </>
     );
 }
