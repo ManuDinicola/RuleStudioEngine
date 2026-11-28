@@ -281,7 +281,7 @@ public sealed class RuleSetService(
         new(draft.Graph, draft.BasedOnVersion, draft.UpdatedAt, draft.UpdatedBy, true, ETag(draft));
 
     // An id from a URL: one that cannot be stored is refused, one that no rule set can have is not looked up.
-    private static RuleSetResult<T>? RefuseId<T>(string id) =>
+    internal static RuleSetResult<T>? RefuseId<T>(string id) =>
         !InputText.IsClean(id) ? Invalid<T>("id: must not contain U+0000.")
         : id.Length > MaxIdLength || !Slug.IsValid(id) ? NotFound<T>()
         : null;

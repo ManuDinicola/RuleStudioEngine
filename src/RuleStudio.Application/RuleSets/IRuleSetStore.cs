@@ -23,6 +23,9 @@ public interface IRuleSetStore
     /// <summary>The stored draft. Changes to it are saved.</summary>
     Task<RuleSetDraft?> FindDraftAsync(string id, CancellationToken ct);
 
+    /// <summary>One version, published or retired.</summary>
+    Task<RuleSetVersion?> FindVersionAsync(string id, int version, CancellationToken ct);
+
     /// <summary>The highest published version.</summary>
     Task<RuleSetVersion?> FindActiveVersionAsync(string id, CancellationToken ct);
 

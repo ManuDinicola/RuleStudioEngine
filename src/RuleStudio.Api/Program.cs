@@ -7,11 +7,15 @@ using RuleStudio.Api.Conditions;
 using RuleStudio.Api.Me;
 using RuleStudio.Api.RuleSets;
 using RuleStudio.Api.Security;
+using RuleStudio.Api.TestCases;
+using RuleStudio.Api.TestRuns;
+using RuleStudio.Api.Validation;
 using RuleStudio.Application;
 using RuleStudio.Infrastructure.Conditions;
 using RuleStudio.Infrastructure.Engine;
 using RuleStudio.Infrastructure.Persistence;
 using RuleStudio.Infrastructure.RuleSets;
+using RuleStudio.Infrastructure.TestCases;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -31,6 +35,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddRuleSets();
 builder.Services.AddConditions();
+builder.Services.AddTesting();
 
 // A token for the engine comes from the same Entra app registration as the sign-in.
 builder.Services.AddEngineClient(builder.Configuration, builder.Environment, OpenIdConnectDefaults.AuthenticationScheme);
@@ -64,6 +69,9 @@ api.MapMe();
 api.MapCatalog();
 api.MapRuleSets();
 api.MapConditions();
+api.MapValidation();
+api.MapTestRuns();
+api.MapTestCases();
 
 app.MapAuth();
 app.MapOpenApi().AllowAnonymous();

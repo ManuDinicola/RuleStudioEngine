@@ -29,4 +29,13 @@ public static class ProblemCodes
 
     /// <summary>A condition node pins a condition version that does not exist.</summary>
     public const string ConditionUnknown = "condition-unknown";
+
+    /// <summary>A code rule is deprecated. A warning.</summary>
+    public const string RuleDeprecated = "rule-deprecated";
+
+    /// <summary>A condition has a newer version than the one a node pins. A warning.</summary>
+    public const string ConditionOutdated = "condition-outdated";
+
+    /// <summary>The rule set has no test cases. A warning.</summary>
+    public const string NoTestCases = "no-test-cases";
 }

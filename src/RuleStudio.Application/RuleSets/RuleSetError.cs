@@ -17,4 +17,10 @@ public enum RuleSetError
 
     /// <summary>The draft was changed by someone else.</summary>
     DraftConflict,
+
+    /// <summary>The graph has errors, so it cannot be run.</summary>
+    GraphInvalid,
+
+    /// <summary>The engine rejects the context.</summary>
+    ContextInvalid,
 }

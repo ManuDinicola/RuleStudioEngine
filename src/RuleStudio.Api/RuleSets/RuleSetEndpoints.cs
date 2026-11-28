@@ -130,7 +130,8 @@ internal static class RuleSetEndpoints
         return Answer(result, _ => TypedResults.NoContent());
     }
 
-    private static IResult Answer<T>(RuleSetResult<T> result, Func<T, IResult> success) => result.Error switch
+    /// <summary>The answer of the operations on a rule set, its draft and its test cases.</summary>
+    internal static IResult Answer<T>(RuleSetResult<T> result, Func<T, IResult> success) => result.Error switch
     {
         RuleSetError.None => success(result.Value!),
         RuleSetError.Invalid => result.Problems is { } problems
@@ -139,6 +140,9 @@ internal static class RuleSetEndpoints
         RuleSetError.NotFound => StudioProblems.NotFound(result.Detail),
         RuleSetError.Conflict => StudioProblems.Conflict(result.Detail),
         RuleSetError.DraftConflict => StudioProblems.DraftConflict(result.Detail),
+        RuleSetError.GraphInvalid => StudioProblems.GraphInvalid(result.Detail, ("problems", result.Problems)),
+        RuleSetError.ContextInvalid => StudioProblems.ContextInvalid(
+            result.Detail, ("errors", result.ContextErrors)),
         _ => throw new InvalidOperationException($"Unknown rule set error {result.Error}."),
     };
 

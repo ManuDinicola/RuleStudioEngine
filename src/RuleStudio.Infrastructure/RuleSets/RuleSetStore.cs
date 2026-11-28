@@ -57,6 +57,10 @@ internal sealed class RuleSetStore(RuleStudioDbContext context) : IRuleSetStore
     public Task<RuleSetDraft?> FindDraftAsync(string id, CancellationToken ct) =>
         context.Drafts.SingleOrDefaultAsync(draft => draft.RuleSetId == id, ct);
 
+    public Task<RuleSetVersion?> FindVersionAsync(string id, int version, CancellationToken ct) =>
+        context.Versions.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.RuleSetId == id && item.Version == version, ct);
+
     public Task<RuleSetVersion?> FindActiveVersionAsync(string id, CancellationToken ct) =>
         context.Versions.AsNoTracking()
             .Where(version => version.RuleSetId == id && version.Status == RuleSetVersionStatus.Published)
