@@ -104,6 +104,21 @@ public sealed class DependencyTests
     public void Only_the_development_settings_turn_the_development_scheme_on() =>
         Assert.Equal(["appsettings.Development.json"], EngineFiles("appsettings*.json", "DevAuth"));
 
+    // SPEC 2 section 9: the migration bundle applies migrations, never the application.
+    [Theory]
+    [InlineData("Migrate(")]
+    [InlineData("MigrateAsync")]
+    [InlineData("EnsureCreated")]
+    public void Studio_never_creates_or_migrates_its_database(string call)
+    {
+        var sources = Directory.EnumerateDirectories(Path.Combine(RepositoryRoot(), "src"), "RuleStudio.*")
+            .SelectMany(project => Directory.EnumerateFiles(project, "*.cs", SearchOption.AllDirectories))
+            .ToList();
+
+        Assert.NotEmpty(sources);
+        Assert.DoesNotContain(sources, file => File.ReadAllText(file).Contains(call, StringComparison.Ordinal));
+    }
+
     /// <summary>The names of the engine's source files, build output aside, that contain the text.</summary>
     private static IEnumerable<string> EngineFiles(string pattern, string text) =>
         Directory.EnumerateDirectories(Path.Combine(RepositoryRoot(), "src"), "RulesEngine.*")

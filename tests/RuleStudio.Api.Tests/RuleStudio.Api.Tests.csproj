@@ -7,6 +7,7 @@
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
@@ -14,6 +15,12 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="../../deploy/db/roles.sql" Link="deploy/roles.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../docs/SPEC-2.md" Link="docs/SPEC-2.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/RuleStudio.Api/RuleStudio.Api.csproj" />
+    <!-- For the test that the engine reads what Studio writes. Both hosts have a global Program, hence the alias. -->
+    <ProjectReference Include="../../src/RulesEngine.Api/RulesEngine.Api.csproj" Aliases="engine" />
   </ItemGroup>
 </Project>
