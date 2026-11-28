@@ -22,6 +22,18 @@ internal sealed class CapturingLoggerProvider : ILoggerProvider, ISupportExterna
     {
     }
 
+    // What an exception carries beside its text: a sink may write that as well.
+    private static string DescribeData(Exception? exception)
+    {
+        var text = new List<string>();
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            text.AddRange(current.Data.Keys.Cast<object>().Select(key => $"{key}={current.Data[key]}"));
+        }
+
+        return string.Join(' ', text);
+    }
+
     // The values of structured state too: a message need not show them all.
     private static string Describe(object? state) =>
         state is IEnumerable<KeyValuePair<string, object?>> values
@@ -50,7 +62,7 @@ internal sealed class CapturingLoggerProvider : ILoggerProvider, ISupportExterna
             provider._scopes.ForEachScope((scope, list) => list.Add(Describe(scope)), scopes);
             provider.Entries.Enqueue(
                 $"{category} {logLevel}: {formatter(state, exception)} {Describe(state)} {exception} "
-                + string.Join(' ', scopes));
+                + $"{DescribeData(exception)} {string.Join(' ', scopes)}");
         }
     }
 }

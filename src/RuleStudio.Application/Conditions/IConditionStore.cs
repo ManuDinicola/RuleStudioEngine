@@ -23,6 +23,10 @@ public interface IConditionStore
     /// <summary>The versions of a condition, newest first.</summary>
     Task<IReadOnlyList<ConditionVersion>> GetVersionsAsync(string id, CancellationToken ct);
 
+    /// <summary>Every version of the conditions with these ids, in no particular order.</summary>
+    Task<IReadOnlyList<ConditionVersion>> FindVersionsAsync(
+        IReadOnlyCollection<string> conditionIds, CancellationToken ct);
+
     /// <summary>
     /// Every draft and rule set version that pins the condition, those of archived rule sets too: ordered by rule set
     /// name, then id, the draft before the versions, newest first, then by condition version.

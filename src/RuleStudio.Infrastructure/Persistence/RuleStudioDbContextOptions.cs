@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace RuleStudio.Infrastructure.Persistence;
 
@@ -9,11 +10,12 @@ public static class RuleStudioDbContextOptions
 
     /// <summary>
     /// Uses PostgreSQL, with the migrations history in schema <c>rules</c>: <c>rules_migrator</c> owns that schema and
-    /// may create nothing elsewhere.
+    /// may create nothing elsewhere. Error detail is always off, whatever the connection string says: it quotes row
+    /// values, test contexts among them, and errors are logged.
     /// </summary>
     public static DbContextOptionsBuilder UseRuleStudioDatabase(
         this DbContextOptionsBuilder builder, string connectionString) =>
         builder.UseNpgsql(
-            connectionString,
+            new NpgsqlConnectionStringBuilder(connectionString) { IncludeErrorDetail = false }.ConnectionString,
             npgsql => npgsql.MigrationsHistoryTable(HistoryTable, RuleStudioDbContext.Schema));
 }

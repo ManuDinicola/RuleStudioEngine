@@ -33,10 +33,10 @@ internal sealed class ConditionHost : IAsyncDisposable
     public List<string> EngineRequests => _engine.Requests;
 
     public static async Task<ConditionHost> CreateAsync(
-        StudioDatabaseServer server, Action<IServiceCollection>? configure = null)
+        StudioDatabaseServer server, Action<IServiceCollection>? configure = null, string? failingRule = null)
     {
         var database = await server.CreateDatabaseAsync();
-        var engine = new EngineInMemory();
+        var engine = new EngineInMemory(failingRule);
         engine.Studio.WithDatabase(database);
         if (configure is not null)
         {

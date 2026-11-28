@@ -60,6 +60,13 @@ internal sealed class ConditionStore(RuleStudioDbContext context) : IConditionSt
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<ConditionVersion>> FindVersionsAsync(
+        IReadOnlyCollection<string> conditionIds, CancellationToken ct) =>
+        await context.ConditionVersions.AsNoTracking()
+            .Where(version => conditionIds.Contains(version.ConditionId))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
     public async Task<IReadOnlyList<ConditionUsage>> GetUsagesAsync(string id, CancellationToken ct) =>
         await context.Database
             .SqlQuery<ConditionUsage>($"""
