@@ -118,6 +118,10 @@ internal sealed class StudioApi : WebApplicationFactory<Program>
         if (WebRoot is not null)
         {
             builder.UseWebRoot(WebRoot);
+
+            // In Development the SDK's static web assets manifest lays the project's wwwroot (a built SPA, when there
+            // is one) over the web root. A manifest that does not exist turns that off.
+            builder.UseSetting(WebHostDefaults.StaticWebAssetsKey, Path.Combine(WebRoot, "no-static-web-assets"));
         }
 
         foreach (var (key, value) in _settings)

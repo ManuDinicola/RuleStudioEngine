@@ -45,7 +45,8 @@ internal static class RuleSetEndpoints
             .WithName("GetDraft")
             .WithSummary("The draft, with its entity tag; without a stored draft, what a new one starts from.")
             .Produces<DraftResponse>()
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithEntityTag();
         sets.MapPut("/{id}/draft", SaveDraft)
             .RequireAuthorization(StudioPolicies.Editor)
             .WithName("SaveDraft")
@@ -55,14 +56,17 @@ internal static class RuleSetEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
-            .ProducesProblem(StatusCodes.Status428PreconditionRequired);
+            .ProducesProblem(StatusCodes.Status428PreconditionRequired)
+            .WithEntityTag()
+            .WithIfMatch(required: true);
         sets.MapDelete("/{id}/draft", DiscardDraft)
             .RequireAuthorization(StudioPolicies.Editor)
             .WithName("DiscardDraft")
             .WithSummary("Discards the draft.")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithIfMatch(required: false);
         return api;
     }
 

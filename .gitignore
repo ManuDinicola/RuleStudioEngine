@@ -482,3 +482,6 @@ $RECYCLE.BIN/
 *.swp
 
 .superpowers/
+
+# Rule Studio SPA: dependencies are restored from the lock file; the build goes to the Studio host.
+src/RuleStudio.Api/wwwroot/
