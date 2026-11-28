@@ -82,6 +82,20 @@ public sealed class HostTests(StudioDatabaseServer server) : IDisposable
     }
 
     [Theory]
+    [InlineData("/rule-sets/loan.eligibility")]
+    [InlineData("/conditions/applicant.is-adult")]
+    public async Task A_page_whose_id_has_a_dot_loads_the_app(string path)
+    {
+        await using var api = new StudioApi { WebRoot = _spa.Path };
+        using var client = api.CreateAnonymousClient();
+
+        using var response = await client.GetPathAsync(path);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(SpaFolder.Index, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
     [InlineData("/favicon.ico")]
     [InlineData("/assets/missing.js")]
     public async Task A_missing_file_is_404_without_signing_in(string path)
