@@ -16,5 +16,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/RulesEngine.Domain/RulesEngine.Domain.csproj" />
     <ProjectReference Include="../../src/RulesEngine.Rules/RulesEngine.Rules.csproj" />
+    <ProjectReference Include="../../src/RuleStudio.Domain/RuleStudio.Domain.csproj" />
   </ItemGroup>
 </Project>
