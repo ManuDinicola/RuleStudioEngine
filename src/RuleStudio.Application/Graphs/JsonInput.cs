@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -6,12 +7,16 @@ namespace RuleStudio.Application.Graphs;
 /// <summary>
 /// Checks for user-supplied text and JSON content that would break later steps: unpaired surrogates (they make
 /// decoding and writing throw), U+0000 (PostgreSQL <c>jsonb</c> cannot store it), duplicate member names (they break
-/// <c>JsonNode</c> trees) and deep nesting (it breaks copying and writing).
+/// <c>JsonNode</c> trees), deep nesting (it breaks copying and writing) and numbers of unbounded size (<c>jsonb</c>
+/// overflows on some and writes the others out in full).
 /// </summary>
 internal static class JsonInput
 {
     /// <summary>The deepest nesting allowed in code rule parameters and condition clauses, counting the outer value.</summary>
     public const int MaxContentDepth = 32;
+
+    /// <summary>The most digits a number may have on each side of the point, written without an exponent.</summary>
+    public const int MaxNumberDigits = 100;
 
     /// <summary>The longest user value quoted in a problem message.</summary>
     public const int MaxEcho = 64;
@@ -128,12 +133,40 @@ internal static class JsonInput
                     }
 
                     break;
+                case JsonValueKind.Number:
+                    if (!IsStorableNumber(item.Element.GetRawText()))
+                    {
+                        return NumberProblem;
+                    }
+
+                    break;
                 case JsonValueKind.Undefined:
                     return "has no value";
             }
         }
 
         return null;
+    }
+
+    // Counted on the number written without an exponent, which is how jsonb gives it back: so a stored number passes
+    // again.
+    private static bool IsStorableNumber(string number)
+    {
+        var exponentAt = number.AsSpan().IndexOfAny('e', 'E');
+        var mantissa = number.AsSpan(0, exponentAt < 0 ? number.Length : exponentAt).TrimStart('-');
+        var exponent = 0;
+        if (exponentAt >= 0
+            && !int.TryParse(
+                number.AsSpan(exponentAt + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exponent))
+        {
+            return false;
+        }
+
+        var pointAt = mantissa.IndexOf('.');
+        var whole = mantissa[..(pointAt < 0 ? mantissa.Length : pointAt)];
+        long before = whole.SequenceEqual("0") ? 0 : whole.Length;
+        long after = pointAt < 0 ? 0 : mantissa.Length - pointAt - 1;
+        return before + exponent <= MaxNumberDigits && after - exponent <= MaxNumberDigits;
     }
 
     /// <summary>
@@ -219,6 +252,10 @@ internal static class JsonInput
 
         return text.ToString();
     }
+
+    private static readonly string NumberProblem = string.Create(
+        CultureInfo.InvariantCulture,
+        $"contains a number with more than {MaxNumberDigits} digits before or after the decimal point");
 
     private static readonly string NestingProblem = $"must not be nested more than {MaxContentDepth} levels";
 }

@@ -157,8 +157,8 @@ public sealed class ExpressionImporterInputTests
         static string Condition(int order, string value) => $$"""
             { "kind": "condition", "order": {{order}}, "condition": { "id": "c", "version": 1, "match": "all", "clauses": [ {{value}} ] } }
             """;
-        var same = $$"""{ "contextSchema": "s", "expression": { "kind": "and", "children": [ {{Condition(10, "1e999999999")}}, {{Condition(20, "1e999999999")}} ] } }""";
-        var different = $$"""{ "contextSchema": "s", "expression": { "kind": "and", "children": [ {{Condition(10, "1e2147483647")}}, {{Condition(20, "10e2147483646")}} ] } }""";
+        var same = $$"""{ "contextSchema": "s", "expression": { "kind": "and", "children": [ {{Condition(10, "1e99")}}, {{Condition(20, "1e99")}} ] } }""";
+        var different = $$"""{ "contextSchema": "s", "expression": { "kind": "and", "children": [ {{Condition(10, "1e99")}}, {{Condition(20, "10e98")}} ] } }""";
 
         Assert.Empty(ExpressionImporter.Import(Parse(same)).Problems);
         Assert.Equal(

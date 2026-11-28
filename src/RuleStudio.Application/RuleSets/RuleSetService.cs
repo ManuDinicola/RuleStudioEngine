@@ -1,0 +1,306 @@
+using System.Globalization;
+using System.Text.Json;
+using RuleStudio.Application.Audit;
+using RuleStudio.Application.Engine;
+using RuleStudio.Application.Graphs;
+using RuleStudio.Domain;
+
+namespace RuleStudio.Application.RuleSets;
+
+/// <summary>Rule sets and their drafts.</summary>
+public sealed class RuleSetService(
+    IRuleSetStore store, IAuditWriter audit, IEngineClient engine, ICurrentUser user, TimeProvider time)
+{
+    /// <summary>The longest rule set id. The database could not index a very long one.</summary>
+    public const int MaxIdLength = 100;
+
+    /// <summary>The longest name.</summary>
+    public const int MaxNameLength = 200;
+
+    /// <summary>The longest description.</summary>
+    public const int MaxDescriptionLength = 2000;
+
+    /// <summary>The longest search text.</summary>
+    public const int MaxSearchLength = 200;
+
+    /// <summary>The entity tag of a draft that is not stored yet.</summary>
+    public const string NewETag = "\"new\"";
+
+    private static readonly JsonElement Deleted = JsonElement.Parse("""{ "deleted": true }""");
+
+    /// <summary>The rule sets that match the filter.</summary>
+    public async Task<RuleSetResult<IReadOnlyList<RuleSetListItem>>> ListAsync(
+        RuleSetFilter filter, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        if (filter.Search is { } search && (search.Length > MaxSearchLength || !InputText.IsClean(search)))
+        {
+            return Invalid<IReadOnlyList<RuleSetListItem>>(
+                $"search: at most {MaxSearchLength} characters, without U+0000.");
+        }
+
+        if (filter.ContextSchema is { } schema && !InputText.IsClean(schema))
+        {
+            return Invalid<IReadOnlyList<RuleSetListItem>>("contextSchema: must not contain U+0000.");
+        }
+
+        return Success(await store.ListAsync(filter, ct).ConfigureAwait(false));
+    }
+
+    /// <summary>One rule set with its versions.</summary>
+    public async Task<RuleSetResult<RuleSetDetail>> GetAsync(string id, CancellationToken ct)
+    {
+        if (RefuseId<RuleSetDetail>(id) is { } refused)
+        {
+            return refused;
+        }
+
+        var item = await store.FindListItemAsync(id, ct).ConfigureAwait(false);
+        return item is null
+            ? NotFound<RuleSetDetail>()
+            : Success(new RuleSetDetail(item, await store.GetVersionsAsync(id, ct).ConfigureAwait(false)));
+    }
+
+    /// <summary>Creates a rule set with an empty draft.</summary>
+    public async Task<RuleSetResult<RuleSetDetail>> CreateAsync(NewRuleSet request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var name = request.Name?.Trim();
+        var description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+        if (request.Id is not { Length: <= MaxIdLength } id || !Slug.IsValid(id))
+        {
+            return Invalid<RuleSetDetail>(
+                $"id: required, at most {MaxIdLength} characters: lower-case letters and digits, in parts joined by "
+                + "single dots or hyphens.");
+        }
+
+        if (string.IsNullOrEmpty(name) || name.Length > MaxNameLength || !InputText.IsClean(name))
+        {
+            return Invalid<RuleSetDetail>($"name: required, at most {MaxNameLength} characters, without U+0000.");
+        }
+
+        if (description is not null
+            && (description.Length > MaxDescriptionLength || !InputText.IsClean(description)))
+        {
+            return Invalid<RuleSetDetail>(
+                $"description: at most {MaxDescriptionLength} characters, without U+0000.");
+        }
+
+        var schemas = await engine.GetContextSchemasAsync(ct).ConfigureAwait(false);
+        if (schemas.FirstOrDefault(schema => schema.Id == request.ContextSchema) is not { } contextSchema)
+        {
+            return Invalid<RuleSetDetail>("contextSchema: the engine has no such context schema.");
+        }
+
+        var now = Now();
+        store.Add(new RuleSet
+        {
+            Id = id,
+            Name = name,
+            Description = description,
+            ContextSchema = contextSchema.Id,
+            CreatedAt = now,
+            CreatedBy = user.Name,
+        });
+        store.Add(new RuleSetDraft
+        {
+            RuleSetId = id,
+            Graph = CanvasGraph.Empty(contextSchema.Id),
+            UpdatedAt = now,
+            UpdatedBy = user.Name,
+        });
+        audit.Add(AuditAction.RuleSetCreated, AuditEntityType.RuleSet, id);
+        if (!await store.TrySaveAsync(ct).ConfigureAwait(false))
+        {
+            return Refused<RuleSetDetail>(RuleSetError.Conflict, "A rule set with this id already exists.");
+        }
+
+        return Success(new RuleSetDetail(
+            new RuleSetListItem(
+                id, name, description, contextSchema.Id, null, true, user.Name, now, null, null, false),
+            []));
+    }
+
+    /// <summary>Deletes a rule set that was never published, with its draft and test cases.</summary>
+    public async Task<RuleSetResult<bool>> DeleteAsync(string id, CancellationToken ct)
+    {
+        if (RefuseId<bool>(id) is { } refused)
+        {
+            return refused;
+        }
+
+        if (await store.FindAsync(id, ct).ConfigureAwait(false) is not { } ruleSet)
+        {
+            return NotFound<bool>();
+        }
+
+        if ((await store.GetVersionsAsync(id, ct).ConfigureAwait(false)).Count > 0)
+        {
+            return Refused<bool>(RuleSetError.Conflict, "Only a rule set that was never published can be deleted.");
+        }
+
+        await store.RemoveWithContentAsync(ruleSet, ct).ConfigureAwait(false);
+        audit.Add(AuditAction.Archived, AuditEntityType.RuleSet, id, details: Deleted);
+        return await store.TrySaveAsync(ct).ConfigureAwait(false)
+            ? Success(true)
+            : Refused<bool>(RuleSetError.Conflict, "The rule set changed while it was being deleted.");
+    }
+
+    /// <summary>
+    /// The stored draft. Without one, what a new draft starts from: the graph of the active version, or only the
+    /// decision.
+    /// </summary>
+    public async Task<RuleSetResult<DraftState>> GetDraftAsync(string id, CancellationToken ct)
+    {
+        if (RefuseId<DraftState>(id) is { } refused)
+        {
+            return refused;
+        }
+
+        if (await store.FindAsync(id, ct).ConfigureAwait(false) is not { } ruleSet)
+        {
+            return NotFound<DraftState>();
+        }
+
+        if (await store.FindDraftAsync(id, ct).ConfigureAwait(false) is { } draft)
+        {
+            return Success(Stored(draft));
+        }
+
+        var active = await store.FindActiveVersionAsync(id, ct).ConfigureAwait(false);
+        return Success(new DraftState(
+            active?.Graph ?? CanvasGraph.Empty(ruleSet.ContextSchema), active?.Version, null, null, false, NewETag));
+    }
+
+    /// <summary>
+    /// Saves the draft when <paramref name="ifMatch"/> is still its entity tag. The graph may have structural errors,
+    /// but must be well formed (<see cref="GraphShapeCheck"/>). Its strings must have been checked for clean text.
+    /// </summary>
+    public async Task<RuleSetResult<DraftState>> SaveDraftAsync(
+        string id, CanvasGraph graph, string ifMatch, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        if (RefuseId<DraftState>(id) is { } refused)
+        {
+            return refused;
+        }
+
+        var problems = GraphShapeCheck.Check(graph);
+        if (problems.Count > 0)
+        {
+            return new RuleSetResult<DraftState>(null, RuleSetError.Invalid, "The graph is malformed.", problems);
+        }
+
+        if (await store.FindAsync(id, ct).ConfigureAwait(false) is not { } ruleSet)
+        {
+            return NotFound<DraftState>();
+        }
+
+        if (ruleSet.ArchivedAt is not null)
+        {
+            return Archived<DraftState>();
+        }
+
+        if (graph.ContextSchema != ruleSet.ContextSchema)
+        {
+            return Invalid<DraftState>($"contextSchema: must be '{ruleSet.ContextSchema}', as for the rule set.");
+        }
+
+        var draft = await store.FindDraftAsync(id, ct).ConfigureAwait(false);
+        if (ifMatch != (draft is null ? NewETag : ETag(draft)))
+        {
+            return Refused<DraftState>(RuleSetError.DraftConflict);
+        }
+
+        if (draft is null)
+        {
+            var active = await store.FindActiveVersionAsync(id, ct).ConfigureAwait(false);
+            draft = new RuleSetDraft
+            {
+                RuleSetId = id,
+                Graph = graph,
+                BasedOnVersion = active?.Version,
+                UpdatedAt = Now(),
+                UpdatedBy = user.Name,
+            };
+            store.Add(draft);
+        }
+        else
+        {
+            // The new time means the row is always written, so the database always checks the row version.
+            draft.Graph = graph;
+            draft.UpdatedAt = Now();
+            draft.UpdatedBy = user.Name;
+        }
+
+        audit.Add(AuditAction.DraftSaved, AuditEntityType.RuleSet, id);
+        return await store.TrySaveAsync(ct).ConfigureAwait(false)
+            ? Success(Stored(draft))
+            : Refused<DraftState>(RuleSetError.DraftConflict);
+    }
+
+    /// <summary>Discards the draft. With <paramref name="ifMatch"/>, only when that is still its entity tag.</summary>
+    public async Task<RuleSetResult<bool>> DiscardDraftAsync(string id, string? ifMatch, CancellationToken ct)
+    {
+        if (RefuseId<bool>(id) is { } refused)
+        {
+            return refused;
+        }
+
+        if (await store.FindAsync(id, ct).ConfigureAwait(false) is not { } ruleSet)
+        {
+            return NotFound<bool>();
+        }
+
+        if (ruleSet.ArchivedAt is not null)
+        {
+            return Archived<bool>();
+        }
+
+        if (await store.FindDraftAsync(id, ct).ConfigureAwait(false) is not { } draft)
+        {
+            return Refused<bool>(RuleSetError.NotFound, "The rule set has no draft.");
+        }
+
+        if (ifMatch is not null && ifMatch != ETag(draft))
+        {
+            return Refused<bool>(RuleSetError.DraftConflict);
+        }
+
+        store.Remove(draft);
+        audit.Add(AuditAction.DraftDiscarded, AuditEntityType.RuleSet, id);
+        return await store.TrySaveAsync(ct).ConfigureAwait(false)
+            ? Success(true)
+            : Refused<bool>(RuleSetError.DraftConflict);
+    }
+
+    private static string ETag(RuleSetDraft draft) =>
+        string.Create(CultureInfo.InvariantCulture, $"\"{draft.Version}\"");
+
+    private static DraftState Stored(RuleSetDraft draft) =>
+        new(draft.Graph, draft.BasedOnVersion, draft.UpdatedAt, draft.UpdatedBy, true, ETag(draft));
+
+    // An id from a URL: one that cannot be stored is refused, one that no rule set can have is not looked up.
+    private static RuleSetResult<T>? RefuseId<T>(string id) =>
+        !InputText.IsClean(id) ? Invalid<T>("id: must not contain U+0000.")
+        : id.Length > MaxIdLength || !Slug.IsValid(id) ? NotFound<T>()
+        : null;
+
+    private static RuleSetResult<T> Success<T>(T value) => new(value, RuleSetError.None);
+
+    private static RuleSetResult<T> Refused<T>(RuleSetError error, string? detail = null) =>
+        new(default, error, detail);
+
+    private static RuleSetResult<T> Invalid<T>(string detail) => Refused<T>(RuleSetError.Invalid, detail);
+
+    private static RuleSetResult<T> NotFound<T>() => Refused<T>(RuleSetError.NotFound);
+
+    private static RuleSetResult<T> Archived<T>() => Refused<T>(RuleSetError.Conflict, "The rule set is archived.");
+
+    // PostgreSQL keeps microseconds: without the rest, a time reads back as it was answered.
+    private DateTimeOffset Now()
+    {
+        var now = time.GetUtcNow();
+        return now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
+    }
+}

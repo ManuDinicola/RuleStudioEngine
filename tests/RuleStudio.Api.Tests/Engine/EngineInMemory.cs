@@ -29,6 +29,8 @@ internal sealed class EngineInMemory : IAsyncDisposable
         {
             services.AddHttpClient(EngineHttp.ClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => new CountingHandler(Requests, _engine.Server.CreateHandler()));
+            // No database here; a test of the usage counts says what they are.
+            services.AddSingleton<ICodeRuleUsage>(new FixedUsage([]));
             if (time is not null)
             {
                 services.AddSingleton(time);
