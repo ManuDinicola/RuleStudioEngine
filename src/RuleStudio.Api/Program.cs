@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using RuleStudio.Api;
 using RuleStudio.Api.Auth;
 using RuleStudio.Api.Catalog;
+using RuleStudio.Api.Conditions;
 using RuleStudio.Api.Me;
 using RuleStudio.Api.RuleSets;
 using RuleStudio.Api.Security;
 using RuleStudio.Application;
+using RuleStudio.Infrastructure.Conditions;
 using RuleStudio.Infrastructure.Engine;
 using RuleStudio.Infrastructure.Persistence;
 using RuleStudio.Infrastructure.RuleSets;
@@ -28,6 +30,7 @@ builder.Services.AddApiAntiforgery(builder.Environment);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddRuleSets();
+builder.Services.AddConditions();
 
 // A token for the engine comes from the same Entra app registration as the sign-in.
 builder.Services.AddEngineClient(builder.Configuration, builder.Environment, OpenIdConnectDefaults.AuthenticationScheme);
@@ -60,6 +63,7 @@ var api = app.MapGroup("/api/v1");
 api.MapMe();
 api.MapCatalog();
 api.MapRuleSets();
+api.MapConditions();
 
 app.MapAuth();
 app.MapOpenApi().AllowAnonymous();

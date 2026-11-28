@@ -1,0 +1,46 @@
+using RuleStudio.Domain;
+
+namespace RuleStudio.Application.Conditions;
+
+/// <summary>
+/// The stored conditions. It is one unit of work: what is added or changed is written by <see cref="TrySaveAsync"/>,
+/// together with the audit events of the same request.
+/// </summary>
+public interface IConditionStore
+{
+    /// <summary>The conditions that match, with their latest versions, ordered by name, then id.</summary>
+    Task<IReadOnlyList<StoredCondition>> ListAsync(string? contextSchema, bool includeArchived, CancellationToken ct);
+
+    /// <summary>The header of a condition. Changes to it are not saved.</summary>
+    Task<Condition?> FindAsync(string id, CancellationToken ct);
+
+    /// <summary>
+    /// The header of a condition, locked until the unit of work ends, so that changes to one condition happen one
+    /// after the other. Changes to it are saved.
+    /// </summary>
+    Task<Condition?> LockAsync(string id, CancellationToken ct);
+
+    /// <summary>The versions of a condition, newest first.</summary>
+    Task<IReadOnlyList<ConditionVersion>> GetVersionsAsync(string id, CancellationToken ct);
+
+    /// <summary>
+    /// Every draft and rule set version that pins the condition, those of archived rule sets too: ordered by rule set
+    /// name, then id, the draft before the versions, newest first, then by condition version.
+    /// </summary>
+    Task<IReadOnlyList<ConditionUsage>> GetUsagesAsync(string id, CancellationToken ct);
+
+    /// <summary>
+    /// By condition id, how many rule sets that are not archived use it in their draft or a published version.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, int>> CountUsageAsync(CancellationToken ct);
+
+    /// <summary>Adds a condition.</summary>
+    void Add(Condition condition);
+
+    /// <summary>Adds a version.</summary>
+    void Add(ConditionVersion version);
+
+    /// <summary>Writes the unit of work in one transaction, and releases its lock.</summary>
+    /// <returns><see langword="false"/>, with nothing written, when a key is already used.</returns>
+    Task<bool> TrySaveAsync(CancellationToken ct);
+}
