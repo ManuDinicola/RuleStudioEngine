@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.Json;
 
 namespace RulesEngine.Api;
@@ -15,5 +16,6 @@ internal sealed record RuleSetDefinitionDocument
 
     public required string ContextSchema { get; init; }
 
+    [Description(ExpressionDescription.Text)]
     public required JsonElement Expression { get; init; }
 }

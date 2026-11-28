@@ -22,6 +22,7 @@ internal static class RuleSetEndpoints
 
         api.MapPost("/rulesets/validate", ValidateAsync)
             .DocumentsBody<RuleSetDefinitionDocument>()
+            .DescribesBodyProperty("expression", ExpressionDescription.Text)
             .Produces<ValidationResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge)

@@ -53,7 +53,7 @@ public sealed class SampleRuleSetTests
         var result = await new ExpressionEvaluator().EvaluateAsync(
             root,
             EvaluationMode.ShortCircuit,
-            new BoundRuleInvoker(registry, context.Inputs),
+            new BoundRuleInvoker(registry, context.Inputs, default),
             TestContext.Current.CancellationToken);
 
         Assert.True(result.Decision);
@@ -82,7 +82,7 @@ public sealed class SampleRuleSetTests
         await Assert.ThrowsAsync<RuleFailedException>(async () => await new ExpressionEvaluator().EvaluateAsync(
             new RuleNode(0, "fake.recording", new FakeParameters { Threshold = 1 }),
             EvaluationMode.ShortCircuit,
-            new BoundRuleInvoker(registry, context.Inputs),
+            new BoundRuleInvoker(registry, context.Inputs, default),
             TestContext.Current.CancellationToken));
 
         Assert.Empty(provider.GetRequiredService<RecordingRule>().Calls);

@@ -9,6 +9,9 @@ internal sealed class SpyRuleInvoker(params string[] satisfiedIds) : IRuleInvoke
 
     public Func<RuleNode, RuleOutcome>? Behaviour { get; init; }
 
+    /// <summary>What conditions are given as their context.</summary>
+    public object ConditionContext { get; init; } = new();
+
     public IReadOnlyList<RuleNode> Invoked => _invoked;
 
     public IEnumerable<string> InvokedIds => _invoked.Select(rule => rule.RuleId);
@@ -18,4 +21,6 @@ internal sealed class SpyRuleInvoker(params string[] satisfiedIds) : IRuleInvoke
         _invoked.Add(rule);
         return ValueTask.FromResult(Behaviour?.Invoke(rule) ?? new RuleOutcome(satisfiedIds.Contains(rule.RuleId)));
     }
+
+    public RuleOutcome EvaluateCondition(ConditionNode condition) => condition.Condition.Evaluate(ConditionContext);
 }

@@ -46,9 +46,9 @@ public sealed class ExpressionReaderTests
     [Theory]
     [InlineData("5", "e", "must be a JSON object")]
     [InlineData("""{ "rule": "a" }""", "e.kind", "is required")]
-    [InlineData("""{ "kind": "nand" }""", "e.kind", "must be one of 'rule', 'and', 'or', 'xor', 'not'")]
-    [InlineData("""{ "kind": "And", "children": [] }""", "e.kind", "must be one of 'rule', 'and', 'or', 'xor', 'not'")]
-    [InlineData("""{ "kind": 1 }""", "e.kind", "must be one of 'rule', 'and', 'or', 'xor', 'not'")]
+    [InlineData("""{ "kind": "nand" }""", "e.kind", "must be one of 'rule', 'condition', 'and', 'or', 'xor', 'not'")]
+    [InlineData("""{ "kind": "And", "children": [] }""", "e.kind", "must be one of 'rule', 'condition', 'and', 'or', 'xor', 'not'")]
+    [InlineData("""{ "kind": 1 }""", "e.kind", "must be one of 'rule', 'condition', 'and', 'or', 'xor', 'not'")]
     [InlineData("""{ "kind": "rule", "rule": "a", "order": "10" }""", "e.order", "must be a whole number")]
     [InlineData("""{ "kind": "rule", "rule": "a", "order": 1.5 }""", "e.order", "must be a whole number")]
     [InlineData("""{ "kind": "rule", "rule": "a", "order": null }""", "e.order", "must be a whole number")]
@@ -167,6 +167,85 @@ public sealed class ExpressionReaderTests
             read.Errors.Select(error => (error.Location, error.NodeId))
                 .OrderBy(error => error.Location, StringComparer.Ordinal));
         Assert.All(read.Errors, error => Assert.Equal(ValidationCodes.DefinitionInvalid, error.Code));
+    }
+
+    [Fact]
+    public void A_condition_is_read_with_its_clauses()
+    {
+        var read = Read(
+            """
+            { "kind": "condition", "id": "n-adult", "order": 10, "condition": {
+                "id": "applicant.is-adult", "version": 2, "match": "all", "clauses": [
+                  { "field": "applicant.age", "operator": "gte", "value": 18 },
+                  { "field": "applicant.isBlacklisted", "operator": "isFalse" },
+                  { "field": "x", "operator": "isNull", "value": null } ] } }
+            """);
+
+        Assert.Empty(read.Errors);
+        var condition = Assert.IsType<ConditionDefinition>(read.Root);
+        Assert.Equal("n-adult", condition.Id);
+        Assert.Equal(10, condition.Order);
+        Assert.Equal("applicant.is-adult", condition.ConditionId);
+        Assert.Equal(2, condition.Version);
+        Assert.Equal("all", condition.Match);
+        var clauses = condition.Clauses!;
+        Assert.Equal(["applicant.age", "applicant.isBlacklisted", "x"], clauses.Select(clause => clause.Field));
+        Assert.Equal(["gte", "isFalse", "isNull"], clauses.Select(clause => clause.Operator));
+        Assert.Equal(
+            ["e.condition.clauses[0]", "e.condition.clauses[1]", "e.condition.clauses[2]"],
+            clauses.Select(clause => clause.Location));
+        Assert.Equal(18, clauses[0].Value!.Value.GetInt32());
+        Assert.Null(clauses[1].Value);
+        Assert.Equal(JsonValueKind.Null, clauses[2].Value!.Value.ValueKind);
+    }
+
+    [Fact]
+    public void Clause_values_outlive_the_parsed_document()
+    {
+        ExpressionRead read;
+        using (var document = JsonDocument.Parse(
+            """{ "kind": "condition", "condition": { "id": "c", "version": 1, "match": "all", "clauses": [ { "field": "a", "operator": "in", "value": [1, 2] } ] } }"""))
+        {
+            read = new JsonExpressionReader().Read(document.RootElement, "e");
+        }
+
+        var clause = Assert.Single(Assert.IsType<ConditionDefinition>(read.Root).Clauses!);
+        Assert.Equal(2, clause.Value!.Value.GetArrayLength());
+    }
+
+    [Theory]
+    [InlineData("""{ "kind": "condition" }""", "e.condition", "is required")]
+    [InlineData("""{ "kind": "condition", "condition": [] }""", "e.condition", "must be a JSON object")]
+    [InlineData("""{ "kind": "condition", "condition": { "id": "c", "version": 1, "match": "all", "clauses": [] }, "rule": "a" }""", "e.rule", "is not a known field")]
+    [InlineData("""{ "version": 1, "match": "all", "clauses": [] }""", "e.condition.id", "is required")]
+    [InlineData("""{ "id": " ", "version": 1, "match": "all", "clauses": [] }""", "e.condition.id", "must be a non-empty string")]
+    [InlineData("""{ "id": "c", "match": "all", "clauses": [] }""", "e.condition.version", "is required")]
+    [InlineData("""{ "id": "c", "version": 1.5, "match": "all", "clauses": [] }""", "e.condition.version", "must be a whole number")]
+    [InlineData("""{ "id": "c", "version": "1", "match": "all", "clauses": [] }""", "e.condition.version", "must be a whole number")]
+    [InlineData("""{ "id": "c", "version": 1, "clauses": [] }""", "e.condition.match", "is required")]
+    [InlineData("""{ "id": "c", "version": 1, "match": 1, "clauses": [] }""", "e.condition.match", "must be a string")]
+    [InlineData("""{ "id": "c", "version": 1, "match": "all" }""", "e.condition.clauses", "is required")]
+    [InlineData("""{ "id": "c", "version": 1, "match": "all", "clauses": {} }""", "e.condition.clauses", "must be an array")]
+    [InlineData("""{ "id": "c", "version": 1, "match": "all", "clauses": [], "name": "x" }""", "e.condition.name", "is not a known field")]
+    [InlineData("""{ "id": "c", "version": 1, "match": "all", "clauses": [ 1 ] }""", "e.condition.clauses[0]", "must be a JSON object")]
+    [InlineData("""{ "id": "c", "version": 1, "match": "all", "clauses": [ { "operator": "isNull" } ] }""", "e.condition.clauses[0].field", "is required")]
+    [InlineData("""{ "id": "c", "version": 1, "match": "all", "clauses": [ { "field": 1, "operator": "isNull" } ] }""", "e.condition.clauses[0].field", "must be a string")]
+    [InlineData("""{ "id": "c", "version": 1, "match": "all", "clauses": [ { "field": "a" } ] }""", "e.condition.clauses[0].operator", "is required")]
+    [InlineData("""{ "id": "c", "version": 1, "match": "all", "clauses": [ { "field": "a", "operator": null } ] }""", "e.condition.clauses[0].operator", "must be a string")]
+    [InlineData("""{ "id": "c", "version": 1, "match": "all", "clauses": [ { "field": "a", "operator": "isNull", "values": 1 } ] }""", "e.condition.clauses[0].values", "is not a known field")]
+    public void A_condition_format_error_is_reported_with_its_location(string json, string location, string message)
+    {
+        var node = json.Contains("\"kind\"", StringComparison.Ordinal)
+            ? json
+            : $$"""{ "kind": "condition", "id": "n-c", "condition": {{json}} }""";
+
+        var read = Read(node);
+
+        var error = Assert.Single(read.Errors);
+        Assert.Equal(location, error.Location);
+        Assert.Equal(message, error.Message);
+        Assert.Equal(ValidationCodes.DefinitionInvalid, error.Code);
+        Assert.Equal(json == node ? null : "n-c", error.NodeId);
     }
 
     private static ExpressionRead Read(string json) => new JsonExpressionReader().Read(JsonElement.Parse(json), "e");

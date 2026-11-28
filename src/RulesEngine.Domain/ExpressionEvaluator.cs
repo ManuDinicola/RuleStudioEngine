@@ -14,6 +14,9 @@ public sealed class ExpressionEvaluator
     /// invoked and are traced as <see cref="TraceResult.Skipped"/>.
     /// </summary>
     /// <exception cref="RuleFailedException">A rule threw. No partial result is returned.</exception>
+    /// <remarks>
+    /// Conditions are evaluated through <see cref="IRuleInvoker.EvaluateCondition"/> and never throw.
+    /// </remarks>
     /// <exception cref="OperationCanceledException"><paramref name="ct"/> was cancelled.</exception>
     [SuppressMessage("Performance", "CA1822:Mark members as static",
         Justification = "Instance member so the evaluator can be injected as a service.")]
@@ -39,6 +42,15 @@ public sealed class ExpressionEvaluator
                     NodeId = rule.Id,
                 });
                 return outcome.IsSatisfied;
+
+            case ConditionNode condition:
+                ct.ThrowIfCancellationRequested();
+                var result = run.Invoker.EvaluateCondition(condition);
+                run.Trace.Add(new TraceEntry(path, condition.Name, ToResult(result.IsSatisfied), result.Reason)
+                {
+                    NodeId = condition.Id,
+                });
+                return result.IsSatisfied;
 
             case GroupNode group:
                 // A group is listed before its children, but its result is only known after them.
@@ -126,6 +138,10 @@ public sealed class ExpressionEvaluator
         {
             case RuleNode rule:
                 trace.Add(new TraceEntry(path, rule.RuleId, TraceResult.Skipped) { NodeId = rule.Id });
+                break;
+
+            case ConditionNode condition:
+                trace.Add(new TraceEntry(path, condition.Name, TraceResult.Skipped) { NodeId = condition.Id });
                 break;
 
             case GroupNode group:
