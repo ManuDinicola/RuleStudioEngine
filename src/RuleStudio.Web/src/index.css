@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@source '../node_modules/@rjsf/shadcn/lib';
 
 /* Light only: the dark: classes of the shadcn components need a .dark class, not the system's preference. */
 @custom-variant dark (&:is(.dark *));

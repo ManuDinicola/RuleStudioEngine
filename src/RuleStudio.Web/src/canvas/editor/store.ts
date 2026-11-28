@@ -34,7 +34,11 @@ export interface EditorState extends History {
     setOutput(nodeId: string, targetId: string | null): void;
     reorderInput(gateId: string, edgeId: string, delta: number): void;
     setOperator(nodeId: string, operator: string): void;
-    setParameters(nodeId: string, parameters: unknown): void;
+    /**
+     * `field` names the form field a value is typed in: further calls for the same field, with nothing in between, are
+     * the same step to undo.
+     */
+    setParameters(nodeId: string, parameters: unknown, field?: string): void;
     setConditionVersion(nodeId: string, version: number): void;
     /**
      * While `dragging`, the graph follows without a history entry. The call without it ends the drag, and the whole
@@ -85,7 +89,11 @@ function within(selection: Selection, graph: Graph): Selection {
 /** The state of one editor. Components read it with zustand's `useStore(store, selector)`. */
 export function createEditorStore(initial: Graph): EditorStore {
     return createStore<EditorState>()((set, get) => {
+        /** The node and field whose typing the last history entry holds, while further typing may join it. */
+        let typing: string | null = null;
+
         function show(history: History, selection = get().selection) {
+            typing = null;
             set({
                 ...history,
                 dragStart: null,
@@ -137,8 +145,18 @@ export function createEditorStore(initial: Graph): EditorStore {
             setOperator: (nodeId, operator) => {
                 change((graph) => operations.setOperator(graph, nodeId, operator));
             },
-            setParameters: (nodeId, parameters) => {
+            setParameters(nodeId, parameters, field) {
+                const key = field === undefined ? null : `${nodeId}:${field}`;
+                const before = get().graph;
+                if (key !== null && key === typing) {
+                    const graph = operations.setParameters(before, nodeId, parameters);
+                    set({ graph, dirty: !sameGraph(graph, get().saved) });
+                    return;
+                }
                 change((graph) => operations.setParameters(graph, nodeId, parameters));
+                if (get().graph !== before) {
+                    typing = key;
+                }
             },
             setConditionVersion: (nodeId, version) => {
                 change((graph) => operations.setConditionVersion(graph, nodeId, version));
@@ -156,6 +174,7 @@ export function createEditorStore(initial: Graph): EditorStore {
             },
 
             select: (nodeIds, edgeIds = []) => {
+                typing = null;
                 set({ selection: { nodeIds: [...nodeIds], edgeIds: [...edgeIds] } });
             },
             copy() {
@@ -182,6 +201,7 @@ export function createEditorStore(initial: Graph): EditorStore {
                 show(redo(settle(get())));
             },
             markSaved: (graph) => {
+                typing = null;
                 set({ saved: graph, dirty: !sameGraph(get().graph, graph) });
             },
             reset(graph) {

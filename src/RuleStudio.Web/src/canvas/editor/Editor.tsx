@@ -22,9 +22,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { strings } from '@/strings';
 import { decorate, invalidTargets, type Connecting, type Sizes } from './decorate';
+import { nodeNames } from './node-names';
 import { Palette } from './Palette';
 import { dragType, paletteItems, type PaletteItem } from './palette-items';
 import { centredAt, freePosition } from './placement';
+import { PropertiesPanel } from './properties/PropertiesPanel';
 import { canConnect } from './rules';
 import { useShortcuts } from './shortcuts';
 import { createEditorStore, type EditorStore } from './store';
@@ -46,7 +48,9 @@ interface Props {
     status: ReactNode;
 }
 
-/** The canvas editor: palette, diagram and toolbar around one editor store. Nothing is saved from here yet. */
+/**
+ * The canvas editor: palette, diagram, properties and toolbar around one editor store. Nothing is saved from here yet.
+ */
 export function Editor(props: Props) {
     const [store] = useState(() => createEditorStore(props.initialGraph));
     return (
@@ -95,6 +99,8 @@ function Workspace({ title, status, store }: Props & { store: EditorStore }) {
 
     const flow = useReactFlow<CanvasNode, CanvasEdge>();
     const canvas = useRef<HTMLDivElement>(null);
+    const properties = useRef<HTMLElement>(null);
+    const names = nodeNames(graph, catalog);
     const [sizes, setSizes] = useState<Sizes>({});
     const [connecting, setConnecting] = useState<Connecting | null>(null);
     const [announcement, setAnnouncement] = useState('');
@@ -229,6 +235,18 @@ function Workspace({ title, status, store }: Props & { store: EditorStore }) {
                         ref={canvas}
                         data-testid="canvas"
                         className="h-[30rem] min-w-0 flex-1 md:h-auto"
+                        // Enter on a node that has the focus opens its properties. React Flow has selected it by now.
+                        onKeyDown={(event) => {
+                            const target = event.target as HTMLElement;
+                            const id = target.classList.contains('react-flow__node')
+                                ? target.dataset.id
+                                : undefined;
+                            if (event.key === 'Enter' && id) {
+                                event.preventDefault();
+                                store.getState().select([id]);
+                                properties.current?.focus();
+                            }
+                        }}
                         onDragOver={(event) => {
                             if (event.dataTransfer.types.includes(dragType)) {
                                 event.preventDefault();
@@ -252,8 +270,8 @@ function Workspace({ title, status, store }: Props & { store: EditorStore }) {
                             graph={graph}
                             catalog={catalog}
                             title={title}
-                            className="[--xy-edge-stroke-selected:#2563eb] [&_.react-flow\_\_handle]:!size-3 [&_.react-flow\_\_handle.valid]:!bg-green-600"
-                            decorate={(drawn) => decorate(drawn, selection, sizes, greyed)}
+                            className="[--xy-edge-stroke-selected:#2563eb] [&_.react-flow\_\_handle]:!size-3 [&_.react-flow\_\_handle.valid]:!bg-green-600 [&_.react-flow\_\_node:focus-visible]:!outline-2 [&_.react-flow\_\_node:focus-visible]:!outline-offset-4 [&_.react-flow\_\_node:focus-visible]:!outline-blue-600 [&_.react-flow\_\_node:focus-visible]:!outline-solid"
+                            decorate={(drawn) => decorate(drawn, selection, sizes, greyed, names)}
                             onNodesChange={onNodesChange}
                             onEdgesChange={onEdgesChange}
                             // The shortcuts delete, so that nodes and their lines are one step to undo.
@@ -286,6 +304,14 @@ function Workspace({ title, status, store }: Props & { store: EditorStore }) {
                             )}
                         </GraphView>
                     </div>
+                    <PropertiesPanel
+                        ref={properties}
+                        graph={graph}
+                        selection={selection}
+                        catalog={catalog}
+                        names={names}
+                        store={store}
+                    />
                 </div>
                 <Formula text={toFormula(graph, catalog)} />
             </div>

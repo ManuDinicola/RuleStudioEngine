@@ -3,48 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderApp } from '@/test/app';
 import { stubCanvas } from '@/test/canvas';
-import { adult, codeRules, graph } from '@/test/graph';
-import { json } from '@/test/server';
-import { editor, ruleSet, serveStudio } from '@/test/studio';
+import { serveEditor as serve } from '@/test/editor';
+import { editor } from '@/test/studio';
 import { dragType } from './palette-items';
-
-const otherSchema = {
-    ...codeRules[0],
-    id: 'order.is-big',
-    displayName: 'Order is big',
-    contextSchema: 'order',
-};
-
-function serve(user = editor, archived = false) {
-    return serveStudio({
-        user,
-        handle: (_, path) => {
-            switch (path) {
-                case '/api/v1/catalog/code-rules':
-                    return json(200, [...codeRules, otherSchema]);
-                case '/api/v1/conditions':
-                    return json(200, [{ ...adult, latestVersion: adult.version }]);
-                case '/api/v1/conditions/applicant.is-adult':
-                    return json(200, { id: adult.id, name: adult.name, versions: [adult] });
-                case '/api/v1/rule-sets/loan':
-                    return json(200, {
-                        ...ruleSet('loan', { name: 'Loan', archived }),
-                        versions: [],
-                    });
-                case '/api/v1/rule-sets/loan/draft':
-                    return json(200, {
-                        graph: graph([]),
-                        basedOnVersion: null,
-                        updatedAt: null,
-                        updatedBy: null,
-                        exists: true,
-                    });
-                default:
-                    return undefined;
-            }
-        },
-    });
-}
 
 async function open() {
     const requests = serve();
@@ -91,7 +52,7 @@ describe('editor palette', () => {
         button('Add Applicant is an adult').focus();
         await user.keyboard('{Enter}');
         expect(nodes()).toHaveLength(2);
-        expect(screen.getByText('applicant.age >= 18')).toBeInTheDocument();
+        expect(nodes()[1]).toHaveTextContent('applicant.age >= 18');
         expect(nodes()[1]).toHaveClass('selected');
         expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
     });
