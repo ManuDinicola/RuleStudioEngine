@@ -24,6 +24,9 @@ public static class ProblemCodes
     /// <summary>A node has more than one output edge.</summary>
     public const string NodeMultipleOutputs = "node-multiple-outputs";
 
+    /// <summary>The expression built from the graph is too deep.</summary>
+    public const string LimitsExceeded = "limits-exceeded";
+
     /// <summary>A condition node pins a condition version that does not exist.</summary>
     public const string ConditionUnknown = "condition-unknown";
 }

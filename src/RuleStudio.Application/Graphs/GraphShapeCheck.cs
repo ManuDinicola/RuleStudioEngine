@@ -20,7 +20,14 @@ public static class GraphShapeCheck
     /// <summary>The longest node or edge id, as for engine node ids.</summary>
     public const int MaxIdLength = 64;
 
-    /// <summary>Checks the shape of a graph. All problems are reported together.</summary>
+    /// <summary>The largest number of problems reported for one graph; later ones are dropped.</summary>
+    public const int MaxProblems = 100;
+
+    /// <summary>
+    /// Checks the shape of a graph. All problems are reported together, up to <see cref="MaxProblems"/>. Text members
+    /// must not contain U+0000 or unpaired surrogates; parameters must also have unique member names and be nested
+    /// at most 32 levels, so that the expression built from them can be copied and written.
+    /// </summary>
     /// <param name="graph">The graph, as deserialized. Its members may be null despite their annotations.</param>
     /// <returns><c>definition-invalid</c> errors whose message starts with the JSON location; empty when well formed.</returns>
     public static IReadOnlyList<Problem> Check(CanvasGraph graph)
@@ -35,10 +42,7 @@ public static class GraphShapeCheck
                 $"{graph.SchemaVersion} is not supported; use {CanvasGraph.CurrentSchemaVersion}"));
         }
 
-        if (string.IsNullOrWhiteSpace(graph.ContextSchema))
-        {
-            Add(problems, null, "contextSchema", "is required");
-        }
+        CheckText(problems, null, "contextSchema", graph.ContextSchema);
 
         if (!EvaluationModes.IsValid(graph.EvaluationMode))
         {
@@ -107,6 +111,12 @@ public static class GraphShapeCheck
             }
 
             CheckPosition(problems, nodeId, location, node.Position);
+            if (node.Type is not null && !JsonInput.IsCleanText(node.Type))
+            {
+                Add(problems, nodeId, location + ".type", JsonInput.BadText);
+                continue;
+            }
+
             switch (node.Type)
             {
                 case null:
@@ -130,7 +140,7 @@ public static class GraphShapeCheck
                     CheckCodeRule(problems, nodeId, location, node);
                     break;
                 default:
-                    Add(problems, nodeId, location + ".type", $"'{node.Type}' is not a node type");
+                    Add(problems, nodeId, location + ".type", $"'{JsonInput.Echo(node.Type)}' is not a node type");
                     break;
             }
         }
@@ -165,7 +175,7 @@ public static class GraphShapeCheck
         }
         else if (!GateOperators.IsValid(op))
         {
-            Add(problems, nodeId, location + ".operator", $"'{op}' is not a gate operator");
+            Add(problems, nodeId, location + ".operator", $"'{JsonInput.Echo(op)}' is not a gate operator");
         }
     }
 
@@ -183,7 +193,7 @@ public static class GraphShapeCheck
         }
         else if (!Slug.IsValid(condition.Id))
         {
-            Add(problems, nodeId, location + ".condition.id", $"'{condition.Id}' is not a valid condition id");
+            Add(problems, nodeId, location + ".condition.id", $"'{JsonInput.Echo(condition.Id)}' is not a valid condition id");
         }
 
         if (condition.Version < 1)
@@ -194,14 +204,19 @@ public static class GraphShapeCheck
 
     private static void CheckCodeRule(List<Problem> problems, string? nodeId, string location, GraphNode node)
     {
-        if (string.IsNullOrWhiteSpace(node.Rule))
+        CheckText(problems, nodeId, location + ".rule", node.Rule);
+        if (node.Parameters is not { } parameters)
         {
-            Add(problems, nodeId, location + ".rule", "is required");
+            return;
         }
 
-        if (node.Parameters is { ValueKind: not JsonValueKind.Object })
+        if (parameters.ValueKind != JsonValueKind.Object)
         {
             Add(problems, nodeId, location + ".parameters", "must be a JSON object");
+        }
+        else if (JsonInput.ContentProblem(parameters) is { } problem)
+        {
+            Add(problems, nodeId, location + ".parameters", problem);
         }
     }
 
@@ -240,17 +255,35 @@ public static class GraphShapeCheck
         }
         else if (!nodeIds.Contains(nodeId))
         {
-            Add(problems, null, location, $"no node has the id '{nodeId}'");
+            Add(problems, null, location, $"no node has the id '{JsonInput.Echo(nodeId)}'");
         }
     }
 
     private static readonly string IdRule =
         string.Create(CultureInfo.InvariantCulture, $"must be 1 to {MaxIdLength} characters and not blank");
 
-    private static bool IsValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= MaxIdLength;
+    private static bool IsValidId(string? id) =>
+        !string.IsNullOrWhiteSpace(id) && id.Length <= MaxIdLength && JsonInput.IsCleanText(id);
+
+    private static void CheckText(List<Problem> problems, string? nodeId, string location, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            Add(problems, nodeId, location, "is required");
+        }
+        else if (!JsonInput.IsCleanText(value))
+        {
+            Add(problems, nodeId, location, JsonInput.BadText);
+        }
+    }
 
     private static string Index(string name, int index) => string.Create(CultureInfo.InvariantCulture, $"{name}[{index}]");
 
-    private static void Add(List<Problem> problems, string? nodeId, string location, string message) =>
-        problems.Add(new Problem(ProblemCodes.DefinitionInvalid, ProblemSeverities.Error, nodeId, $"{location}: {message}"));
+    private static void Add(List<Problem> problems, string? nodeId, string location, string message)
+    {
+        if (problems.Count < MaxProblems)
+        {
+            problems.Add(new Problem(ProblemCodes.DefinitionInvalid, ProblemSeverities.Error, nodeId, $"{location}: {message}"));
+        }
+    }
 }

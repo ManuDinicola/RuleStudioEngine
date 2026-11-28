@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using RuleStudio.Domain;
 
@@ -8,23 +9,39 @@ namespace RuleStudio.Application.Graphs;
 /// <summary>
 /// Builds a canvas graph from a SPEC 1 rule-set definition (SPEC 2 section 10). Node ids are copied, missing ones are
 /// generated (<c>n-</c> and 8 random characters), every position is (0, 0) so the editor lays the graph out, and
-/// condition nodes pin the <c>{ id, version }</c> of their inline definition. Only what is needed to build the graph
-/// is checked here; the engine validates the rules, conditions and gate inputs.
+/// condition nodes pin the <c>{ id, version }</c> of their inline definition. The format is checked as strictly as
+/// the engine reads it (known members only, required and unique sibling orders); the engine validates the rules,
+/// condition clauses and gate inputs.
 /// </summary>
 public static class ExpressionImporter
 {
     private const string IdCharacters = "abcdefghijklmnopqrstuvwxyz0123456789";
 
+    private const int MaxExpressionNodes = GraphShapeCheck.MaxNodes - 1;
+
     private static readonly string[] Kinds = ["rule", "condition", GateOperators.And, GateOperators.Or, GateOperators.Xor, GateOperators.Not];
+
+    private static readonly string[] RuleMembers = ["kind", "id", "order", "rule", "parameters"];
+
+    private static readonly string[] GroupMembers = ["kind", "id", "order", "children"];
+
+    private static readonly string[] ConditionNodeMembers = ["kind", "id", "order", "condition"];
+
+    private static readonly string[] ConditionMembers = ["id", "version", "match", "clauses"];
+
+    private static readonly string TooManyNodes = string.Create(
+        CultureInfo.InvariantCulture,
+        $"a graph has at most {GraphShapeCheck.MaxNodes} nodes, so an expression can have at most {MaxExpressionNodes}");
 
     /// <summary>Imports a rule-set definition.</summary>
     /// <param name="definition">
     /// The definition: <c>contextSchema</c>, <c>evaluationMode</c> (default <c>ShortCircuit</c>) and
-    /// <c>expression</c> are read; other members are ignored.
+    /// <c>expression</c> are read; other top-level members are ignored, but must have unique, valid names.
     /// </param>
     /// <returns>
-    /// The graph and the inline condition definitions, or <c>definition-invalid</c> problems whose message starts with
-    /// the JSON location (or with the graph location, for a problem found by <see cref="GraphShapeCheck"/>).
+    /// The graph and the inline condition definitions, or up to <see cref="GraphShapeCheck.MaxProblems"/>
+    /// <c>definition-invalid</c> problems whose message starts with the JSON location (or with the graph location, for
+    /// a problem found by <see cref="GraphShapeCheck"/>).
     /// </returns>
     public static ImportResult Import(JsonElement definition)
     {
@@ -34,25 +51,22 @@ public static class ExpressionImporter
             return Failed(problems, null, "definition", "must be a JSON object");
         }
 
-        var contextSchema = definition.TryGetProperty("contextSchema", out var schema) && schema.ValueKind == JsonValueKind.String
-            ? schema.GetString()
-            : null;
-        if (string.IsNullOrWhiteSpace(contextSchema))
-        {
-            Add(problems, null, "contextSchema", "must be a non-empty string");
-        }
+        CheckMembers(problems, null, "definition", definition, null);
+        var top = Members(definition);
+        var contextSchema = ReadText(problems, null, top, "contextSchema", "contextSchema", required: true);
 
         var mode = EvaluationModes.ShortCircuit;
-        if (definition.TryGetProperty("evaluationMode", out var modeElement))
+        if (top.TryGetValue("evaluationMode", out var modeElement))
         {
-            mode = modeElement.ValueKind == JsonValueKind.String ? modeElement.GetString()! : string.Empty;
-            if (!EvaluationModes.IsValid(mode))
+            if (modeElement.ValueKind != JsonValueKind.String
+                || !JsonInput.TryReadString(modeElement, out mode)
+                || !EvaluationModes.IsValid(mode))
             {
                 Add(problems, null, "evaluationMode", $"must be '{EvaluationModes.ShortCircuit}' or '{EvaluationModes.Full}'");
             }
         }
 
-        if (!definition.TryGetProperty("expression", out var expression) || expression.ValueKind != JsonValueKind.Object)
+        if (!top.TryGetValue("expression", out var expression) || expression.ValueKind != JsonValueKind.Object)
         {
             return Failed(problems, null, "expression", "must be a JSON object");
         }
@@ -61,55 +75,130 @@ public static class ExpressionImporter
         walk.Run(expression);
         if (problems.Count > 0)
         {
-            return new ImportResult(null, new Dictionary<ConditionRef, ConditionDefinition>(), problems);
+            return Failed(problems);
         }
 
         var graph = walk.ToGraph(contextSchema!, mode);
         var shape = GraphShapeCheck.Check(graph);
-        return shape.Count > 0
-            ? new ImportResult(null, new Dictionary<ConditionRef, ConditionDefinition>(), shape)
-            : new ImportResult(graph, walk.Conditions, []);
+        return shape.Count > 0 ? Failed([.. shape]) : new ImportResult(graph, walk.Conditions, []);
     }
 
     private static ImportResult Failed(List<Problem> problems, string? nodeId, string location, string message)
     {
         Add(problems, nodeId, location, message);
-        return new ImportResult(null, new Dictionary<ConditionRef, ConditionDefinition>(), problems);
+        return Failed(problems);
     }
 
-    private static void Add(List<Problem> problems, string? nodeId, string location, string message) =>
-        problems.Add(new Problem(ProblemCodes.DefinitionInvalid, ProblemSeverities.Error, nodeId, $"{location}: {message}"));
+    private static ImportResult Failed(List<Problem> problems) =>
+        new(null, new Dictionary<ConditionRef, ConditionDefinition>(), problems);
+
+    private static void Add(List<Problem> problems, string? nodeId, string location, string message)
+    {
+        if (problems.Count < GraphShapeCheck.MaxProblems)
+        {
+            problems.Add(new Problem(ProblemCodes.DefinitionInvalid, ProblemSeverities.Error, nodeId, $"{location}: {message}"));
+        }
+    }
+
+    // Reports member names that cannot be read, repeated names, and (when known is given) unknown names.
+    private static void CheckMembers(List<Problem> problems, string? nodeId, string location, JsonElement element, string[]? known)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var property in element.EnumerateObject())
+        {
+            if (!JsonInput.TryReadName(property, out var name))
+            {
+                Add(problems, nodeId, location, "a member name " + JsonInput.BadText);
+            }
+            else if (!names.Add(name))
+            {
+                Add(problems, nodeId, location, $"has the member '{JsonInput.Echo(name)}' twice");
+            }
+            else if (known is not null && !known.Contains(name, StringComparer.Ordinal))
+            {
+                Add(problems, nodeId, $"{location}.{JsonInput.Echo(name)}", "is not a known field");
+            }
+        }
+    }
+
+    // The members whose names can be read, the first of each name. Lookups never decode names, so they cannot throw.
+    private static Dictionary<string, JsonElement> Members(JsonElement element)
+    {
+        var members = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var property in element.EnumerateObject())
+        {
+            if (JsonInput.TryReadName(property, out var name))
+            {
+                members.TryAdd(name, property.Value);
+            }
+        }
+
+        return members;
+    }
+
+    // Reads a non-empty string member; null (with a problem) when missing or not clean text.
+    private static string? ReadText(
+        List<Problem> problems, string? nodeId, Dictionary<string, JsonElement> members, string member, string location, bool required)
+    {
+        if (!members.TryGetValue(member, out var value))
+        {
+            if (required)
+            {
+                Add(problems, nodeId, location, "must be a non-empty string");
+            }
+
+            return null;
+        }
+
+        if (value.ValueKind != JsonValueKind.String)
+        {
+            Add(problems, nodeId, location, required ? "must be a non-empty string" : "must be a string");
+            return null;
+        }
+
+        if (!JsonInput.TryReadString(value, out var text))
+        {
+            Add(problems, nodeId, location, JsonInput.BadText);
+            return null;
+        }
+
+        if (required && string.IsNullOrWhiteSpace(text))
+        {
+            Add(problems, nodeId, location, "must be a non-empty string");
+            return null;
+        }
+
+        return text;
+    }
 
     /// <summary>An expression node read so far: its graph node without an id yet, and the edge to its parent.</summary>
     private sealed record Entry(string? Id, GraphNode Node, int Parent, int? Order);
+
+    private sealed record Pending(JsonElement Element, string Location, int Parent, int? Order);
 
     private sealed class Walk(List<Problem> problems)
     {
         private readonly List<Entry> _entries = [];
 
+        private readonly Dictionary<ConditionRef, string> _conditionTexts = [];
+
+        // Nodes read or waiting to be read; never more than an expression may have.
+        private int _seen = 1;
+
         public Dictionary<ConditionRef, ConditionDefinition> Conditions { get; } = [];
 
         public void Run(JsonElement root)
         {
-            var pending = new Stack<(JsonElement Element, string Location, int Parent, int? Order)>();
-            pending.Push((root, "expression", -1, null));
-            while (pending.TryPop(out var item))
+            var pending = new Stack<Pending>([new Pending(root, "expression", -1, null)]);
+            while (problems.Count < GraphShapeCheck.MaxProblems && pending.TryPop(out var item))
             {
-                if (_entries.Count == GraphShapeCheck.MaxNodes - 1)
-                {
-                    Add(problems, null, "expression", string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"a graph has at most {GraphShapeCheck.MaxNodes} nodes, so an expression can have at most {GraphShapeCheck.MaxNodes - 1}"));
-                    return;
-                }
-
-                var children = Read(item.Element, item.Location, item.Parent, item.Order);
+                var children = Read(item);
                 var parent = _entries.Count - 1;
 
                 // Children are pushed last first, so the node list is in run order.
                 for (var i = children.Count - 1; i >= 0; i--)
                 {
-                    pending.Push((children[i].Element, children[i].Location, parent, children[i].Order));
+                    pending.Push(children[i] with { Parent = parent });
                 }
             }
         }
@@ -139,103 +228,91 @@ public static class ExpressionImporter
         }
 
         // Reads one node and returns its children, sorted by order and renumbered 10, 20, 30.
-        private List<(JsonElement Element, string Location, int? Order)> Read(JsonElement element, string location, int parent, int? order)
+        private List<Pending> Read(Pending item)
         {
-            var noChildren = new List<(JsonElement, string, int?)>();
+            var (element, location) = (item.Element, item.Location);
             if (element.ValueKind != JsonValueKind.Object)
             {
                 Add(problems, null, location, "must be a JSON object");
-                return noChildren;
+                return [];
             }
 
-            string? id = null;
-            if (element.TryGetProperty("id", out var idElement))
-            {
-                if (idElement.ValueKind == JsonValueKind.String)
-                {
-                    id = idElement.GetString();
-                }
-                else
-                {
-                    Add(problems, null, location + ".id", "must be a string");
-                }
-            }
-
-            var kind = element.TryGetProperty("kind", out var kindElement) && kindElement.ValueKind == JsonValueKind.String
-                ? kindElement.GetString()
-                : null;
+            var members = Members(element);
+            var id = ReadText(problems, null, members, "id", location + ".id", required: false);
+            var kind = members.TryGetValue("kind", out var kindElement)
+                && kindElement.ValueKind == JsonValueKind.String
+                && JsonInput.TryReadString(kindElement, out var kindText)
+                    ? kindText
+                    : null;
             GraphNode? node;
-            var children = noChildren;
+            List<Pending> children = [];
             switch (kind)
             {
                 case "rule":
-                    node = ReadRule(element, location, id);
+                    CheckMembers(problems, id, location, element, RuleMembers);
+                    node = ReadRule(members, location, id);
                     break;
                 case "condition":
-                    node = ReadCondition(element, location, id);
+                    CheckMembers(problems, id, location, element, ConditionNodeMembers);
+                    node = ReadCondition(members, location, id);
                     break;
                 case GateOperators.And or GateOperators.Or or GateOperators.Xor or GateOperators.Not:
+                    CheckMembers(problems, id, location, element, GroupMembers);
                     node = new GraphNode(string.Empty, GraphNodeTypes.Gate, Origin, kind, null, null, null);
-                    children = ReadChildren(element, location, id);
+                    children = ReadChildren(members, location, id);
                     break;
                 default:
                     Add(problems, id, location + ".kind", $"must be one of {string.Join(", ", Kinds)}");
-                    return noChildren;
+                    return [];
             }
 
-            if (node is not null)
+            if (node is null)
             {
-                _entries.Add(new Entry(id, node, parent, order));
+                return [];
             }
 
-            return node is null ? noChildren : children;
+            _entries.Add(new Entry(id, node, item.Parent, item.Order));
+            return children;
         }
 
-        private GraphNode? ReadRule(JsonElement element, string location, string? id)
+        private GraphNode? ReadRule(Dictionary<string, JsonElement> members, string location, string? id)
         {
-            var rule = element.TryGetProperty("rule", out var ruleElement) && ruleElement.ValueKind == JsonValueKind.String
-                ? ruleElement.GetString()
-                : null;
-            if (string.IsNullOrWhiteSpace(rule))
-            {
-                Add(problems, id, location + ".rule", "must be a non-empty string");
-                return null;
-            }
-
+            var rule = ReadText(problems, id, members, "rule", location + ".rule", required: true);
             JsonElement? parameters = null;
-            if (element.TryGetProperty("parameters", out var parametersElement))
+            if (members.TryGetValue("parameters", out var value) && value.ValueKind != JsonValueKind.Null)
             {
-                if (parametersElement.ValueKind != JsonValueKind.Object)
+                if (value.ValueKind != JsonValueKind.Object)
                 {
                     Add(problems, id, location + ".parameters", "must be a JSON object");
                     return null;
                 }
 
-                parameters = parametersElement.Clone();
+                if (JsonInput.ContentProblem(value) is { } problem)
+                {
+                    Add(problems, id, location + ".parameters", problem);
+                    return null;
+                }
+
+                parameters = value.Clone();
             }
 
-            return new GraphNode(string.Empty, GraphNodeTypes.CodeRule, Origin, null, null, rule, parameters);
+            return rule is null ? null : new GraphNode(string.Empty, GraphNodeTypes.CodeRule, Origin, null, null, rule, parameters);
         }
 
-        private GraphNode? ReadCondition(JsonElement element, string location, string? id)
+        private GraphNode? ReadCondition(Dictionary<string, JsonElement> members, string location, string? id)
         {
             location += ".condition";
-            if (!element.TryGetProperty("condition", out var condition) || condition.ValueKind != JsonValueKind.Object)
+            if (!members.TryGetValue("condition", out var condition) || condition.ValueKind != JsonValueKind.Object)
             {
                 Add(problems, id, location, "must be a JSON object");
                 return null;
             }
 
             var count = problems.Count;
-            var conditionId = condition.TryGetProperty("id", out var idElement) && idElement.ValueKind == JsonValueKind.String
-                ? idElement.GetString()
-                : null;
-            if (string.IsNullOrEmpty(conditionId))
-            {
-                Add(problems, id, location + ".id", "must be a non-empty string");
-            }
-
-            if (!condition.TryGetProperty("version", out var versionElement)
+            CheckMembers(problems, id, location, condition, ConditionMembers);
+            var fields = Members(condition);
+            var conditionId = ReadText(problems, id, fields, "id", location + ".id", required: true);
+            if (!fields.TryGetValue("version", out var versionElement)
                 || versionElement.ValueKind != JsonValueKind.Number
                 || !versionElement.TryGetInt32(out var version))
             {
@@ -243,76 +320,129 @@ public static class ExpressionImporter
                 version = 0;
             }
 
-            var match = condition.TryGetProperty("match", out var matchElement) && matchElement.ValueKind == JsonValueKind.String
-                ? matchElement.GetString()
-                : null;
-            if (match is null)
+            string? match = null;
+            if (fields.ContainsKey("match"))
+            {
+                match = ReadText(problems, id, fields, "match", location + ".match", required: false);
+            }
+            else
             {
                 Add(problems, id, location + ".match", "must be a string");
             }
 
-            if (!condition.TryGetProperty("clauses", out var clauses) || clauses.ValueKind != JsonValueKind.Array)
+            if (!fields.TryGetValue("clauses", out var clauses) || clauses.ValueKind != JsonValueKind.Array)
             {
                 Add(problems, id, location + ".clauses", "must be an array");
             }
+            else if (JsonInput.ContentProblem(clauses) is { } problem)
+            {
+                Add(problems, id, location + ".clauses", problem);
+            }
 
-            if (problems.Count > count)
+            if (problems.Count > count || conditionId is null || match is null)
             {
                 return null;
             }
 
-            var reference = new ConditionRef(conditionId!, version);
-            var definition = new ConditionDefinition(match!, clauses.Clone());
-            if (!Conditions.TryAdd(reference, definition))
+            var reference = new ConditionRef(conditionId, version);
+            var text = Minified(match, clauses);
+            if (_conditionTexts.TryGetValue(reference, out var known))
             {
-                var known = Conditions[reference];
-                if (known.Match != definition.Match || !JsonElement.DeepEquals(known.Clauses, definition.Clauses))
+                if (known != text)
                 {
                     Add(problems, id, location, string.Create(
                         CultureInfo.InvariantCulture,
-                        $"'{reference.Id}' version {reference.Version} is defined twice, with different content"));
+                        $"'{JsonInput.Echo(reference.Id)}' version {reference.Version} is defined twice, with different content"));
                     return null;
                 }
+            }
+            else
+            {
+                _conditionTexts.Add(reference, text);
+                Conditions.Add(reference, new ConditionDefinition(match, clauses.Clone()));
             }
 
             return new GraphNode(string.Empty, GraphNodeTypes.Condition, Origin, null, reference, null, null);
         }
 
-        private List<(JsonElement Element, string Location, int? Order)> ReadChildren(JsonElement element, string location, string? id)
+        private List<Pending> ReadChildren(Dictionary<string, JsonElement> members, string location, string? id)
         {
-            var read = new List<(JsonElement Element, string Location, int Key)>();
-            if (!element.TryGetProperty("children", out var children) || children.ValueKind != JsonValueKind.Array)
+            if (!members.TryGetValue("children", out var children) || children.ValueKind != JsonValueKind.Array)
             {
                 Add(problems, id, location + ".children", "must be an array");
                 return [];
             }
 
+            var length = children.GetArrayLength();
+            if (_seen + length > MaxExpressionNodes)
+            {
+                Add(problems, null, "expression", TooManyNodes);
+                return [];
+            }
+
+            _seen += length;
+            var read = new List<(Pending Child, int Key)>(length);
+            var orders = new HashSet<int>();
             var index = 0;
             foreach (var child in children.EnumerateArray())
             {
                 var childLocation = string.Create(CultureInfo.InvariantCulture, $"{location}.children[{index++}]");
                 var key = int.MaxValue;
-                if (child.ValueKind == JsonValueKind.Object && child.TryGetProperty("order", out var order))
+                if (child.ValueKind == JsonValueKind.Object)
                 {
-                    if (order.ValueKind != JsonValueKind.Number || !order.TryGetInt32(out key))
-                    {
-                        Add(problems, ChildId(child), childLocation + ".order", "must be a whole number");
-                        key = int.MaxValue;
-                    }
+                    key = ReadOrder(child, childLocation, orders);
                 }
 
-                read.Add((child, childLocation, key));
+                read.Add((new Pending(child, childLocation, -1, null), key));
             }
 
-            // OrderBy is stable: equal and missing orders keep their place.
+            // OrderBy is stable. Children with an order problem are reported, so the result is not used.
             return read
                 .OrderBy(c => c.Key)
-                .Select((c, i) => (c.Element, c.Location, (int?)((i + 1) * 10)))
+                .Select((c, i) => c.Child with { Order = (i + 1) * 10 })
                 .ToList();
         }
 
-        private static string? ChildId(JsonElement child) =>
-            child.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null;
+        private int ReadOrder(JsonElement child, string location, HashSet<int> orders)
+        {
+            var members = Members(child);
+            var childId = members.TryGetValue("id", out var idElement)
+                && idElement.ValueKind == JsonValueKind.String
+                && JsonInput.TryReadString(idElement, out var text)
+                    ? text
+                    : null;
+            if (!members.TryGetValue("order", out var order))
+            {
+                Add(problems, childId, location + ".order", "is required");
+                return int.MaxValue;
+            }
+
+            if (order.ValueKind != JsonValueKind.Number || !order.TryGetInt32(out var key))
+            {
+                Add(problems, childId, location + ".order", "must be a whole number");
+                return int.MaxValue;
+            }
+
+            if (!orders.Add(key))
+            {
+                Add(problems, childId, location + ".order", string.Create(
+                    CultureInfo.InvariantCulture, $"{key} is used by another child"));
+            }
+
+            return key;
+        }
+
+        // The definition as one canonical text, to compare two inline copies of a condition version.
+        private static string Minified(string match, JsonElement clauses)
+        {
+            using var stream = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(stream))
+            {
+                clauses.WriteTo(writer);
+            }
+
+            return match + "\n" + Encoding.UTF8.GetString(stream.ToArray());
+        }
 
         private static string NewId(string prefix, HashSet<string> used)
         {

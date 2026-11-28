@@ -71,12 +71,12 @@ public sealed partial class ExpressionImporterTests
     {
         var result = ExpressionImporter.Import(Definition("""
             { "kind": "or", "children": [
-              { "kind": "rule", "id": "c", "rule": "rule.c" },
+              { "kind": "rule", "id": "c", "order": 40, "rule": "rule.c" },
               { "kind": "rule", "id": "a", "order": 75, "rule": "rule.a" },
               { "kind": "rule", "id": "b", "order": 2, "rule": "rule.b" } ] }
             """));
 
-        Assert.Equal([("b", 10), ("a", 20), ("c", 30)], result.Graph!.Edges.Skip(1).Select(e => (e.Source, e.Order!.Value)));
+        Assert.Equal([("b", 10), ("c", 20), ("a", 30)], result.Graph!.Edges.Skip(1).Select(e => (e.Source, e.Order!.Value)));
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed partial class ExpressionImporterTests
     [InlineData("""{ "contextSchema": "s", "expression": { "kind": "condition", "condition": { "id": "c", "version": 1, "match": "all" } } }""", "expression.condition.clauses: must be an array")]
     // The graph shape check runs on the result.
     [InlineData("""{ "contextSchema": "s", "expression": { "kind": "condition", "condition": { "id": "C", "version": 1, "match": "all", "clauses": [] } } }""", "nodes[1].condition.id: 'C' is not a valid condition id")]
-    [InlineData("""{ "contextSchema": "s", "expression": { "kind": "and", "id": "x", "children": [ { "kind": "rule", "id": "x", "rule": "r" } ] } }""", "nodes[2].id: 'x' is used by another node")]
+    [InlineData("""{ "contextSchema": "s", "expression": { "kind": "and", "id": "x", "children": [ { "kind": "rule", "id": "x", "order": 10, "rule": "r" } ] } }""", "nodes[2].id: 'x' is used by another node")]
     [InlineData("""{ "contextSchema": "s", "expression": { "kind": "rule", "id": "decision", "rule": "r" } }""", "nodes[1].id: 'decision' is used by another node")]
     public void Malformed_definitions_are_reported(string json, string message)
     {

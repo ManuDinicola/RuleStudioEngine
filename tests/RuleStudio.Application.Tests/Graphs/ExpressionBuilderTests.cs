@@ -159,21 +159,6 @@ public sealed class ExpressionBuilderTests
         AssertJson(SpecExpression, ExpressionBuilder.Build(Spec(), Adult).Expression);
     }
 
-    [Fact]
-    public void A_deep_chain_is_built_without_recursion_limits()
-    {
-        var result = ExpressionBuilder.Build(StructuralValidatorTests.Chain(998), Adult);
-
-        Assert.Empty(result.Problems);
-        var depth = 0;
-        for (var node = result.Expression; node is not null; node = node["children"]?.AsArray()[0])
-        {
-            depth++;
-        }
-
-        Assert.Equal(999, depth);
-    }
-
     private static void AssertJson(string expected, JsonNode? actual)
     {
         Assert.NotNull(actual);
