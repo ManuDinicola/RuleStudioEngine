@@ -331,3 +331,10 @@ Note: plan tasks 4 and 5 come before the Postgres source so that it is built on 
 ## Final review
 
 Whole-branch review by the most capable model over `1bf5aae..main` against SPEC-2, one fix wave, then a last full verification (dotnet, npm, E2E, compose smoke) and a summary for the user including every ruling.
+
+### Task 35: Demo video (user request) — model: sonnet
+
+**Do after:** Task 34.
+**Files:** a Playwright walkthrough script beside the E2E tests, `docs/demo/rule-studio-demo.webm` (1920x1080, `recordVideo`, on-screen captions, no audio), `docs/demo/README.md` (narration script and how to re-record). No new packages. Runs against the docker compose stack with fictitious data. About 3-5 minutes.
+**Storyline:** rule set list and create "loan eligibility"; create condition "applicant is an adult"; drag rules and AND/OR/NOT gates, connect them, set the country list; fix a problem and show the formula; test run with colours and save a test case; publish and call the engine; change, republish, compare, retire to roll back; locked C# rules, version history, audit log.
+**Check:** the video file plays, shows every storyline step, and contains no real data.

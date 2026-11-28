@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Diagnostics;
+using RuleStudio.Application.Engine;
 
 namespace RuleStudio.Api;
 
@@ -18,6 +19,16 @@ internal sealed partial class UnexpectedErrorHandler(ILogger<UnexpectedErrorHand
                 ? StudioProblems.PayloadTooLarge()
                 : StudioProblems.Create(
                     badRequest.StatusCode, "request-invalid", "The request is invalid.", "The request could not be read.");
+        }
+        else if (exception is EngineUnavailableException)
+        {
+            // Its message is written by Studio and safe to log; those of its causes are not.
+            EngineUnavailable(logger, exception.Message, Describe(exception));
+            problem = StudioProblems.EngineUnavailable();
+        }
+        else if (exception is EngineRequestTooLargeException)
+        {
+            problem = StudioProblems.PayloadTooLarge();
         }
         else
         {
@@ -51,4 +62,7 @@ internal sealed partial class UnexpectedErrorHandler(ILogger<UnexpectedErrorHand
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Unexpected error: {Failure}")]
     private static partial void Unexpected(ILogger logger, string failure);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Reason} {Failure}")]
+    private static partial void EngineUnavailable(ILogger logger, string reason, string failure);
 }
