@@ -28,7 +28,7 @@ public sealed record CanvasGraph(
     public static CanvasGraph Empty(string contextSchema) => new(
         CurrentSchemaVersion,
         contextSchema,
-        "ShortCircuit",
+        EvaluationModes.ShortCircuit,
         [new GraphNode(DecisionNodeId, GraphNodeTypes.Decision, new GraphPosition(0, 0), null, null, null, null)],
         []);
 }
