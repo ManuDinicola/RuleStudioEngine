@@ -46,6 +46,7 @@ public sealed class ScenarioTests
             var validation = await api.PostAsync("/api/v1/rulesets/validate", ruleSet.GetRawText());
             Assert.True(validation.Json.GetProperty("valid").GetBoolean(), $"{file}: {validation.Text}");
             request["expression"] = JsonNode.Parse(ruleSet.GetProperty("expression").GetRawText());
+            request["contextSchema"] = ruleSet.GetProperty("contextSchema").GetString();
         }
         else
         {

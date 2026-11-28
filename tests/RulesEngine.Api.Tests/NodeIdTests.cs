@@ -26,7 +26,7 @@ public sealed class NodeIdTests
         var response = await api.PostAsync(
             Requests.Evaluations,
             $$"""
-            { "expression": {{WithIds}}, "context": {{Requests.Context}},
+            { {{Requests.Schema}}, "expression": {{WithIds}}, "context": {{Requests.Context}},
               "options": { "evaluationMode": "ShortCircuit", "includeTrace": true } }
             """);
 
@@ -73,7 +73,7 @@ public sealed class NodeIdTests
         using var api = new TestApi();
 
         var validation = await api.PostAsync(
-            Validate, $$"""{ "id": "x", "version": 1, "expression": {{expression}} }""");
+            Validate, $$"""{ "id": "x", "version": 1, {{Requests.Schema}}, "expression": {{expression}} }""");
         var evaluation = await api.PostAsync(Requests.Evaluations, Requests.Inline(expression));
 
         AssertError(validation.Json.GetProperty("errors"), code, "n");
@@ -96,7 +96,8 @@ public sealed class NodeIdTests
         var response = await api.PostAsync(
             Validate,
             """
-            { "id": "x", "version": 1, "expression": { "kind": "not", "id": "n-root", "children": [
+            { "id": "x", "version": 1, "contextSchema": "loan-application",
+              "expression": { "kind": "not", "id": "n-root", "children": [
               { "kind": "rule", "id": "n-child", "order": 10, "rule": "loan.has-guarantor" } ] } }
             """);
 
@@ -109,7 +110,11 @@ public sealed class NodeIdTests
         using var api = new TestApi();
 
         var response = await api.PostAsync(
-            Validate, """{ "version": 1, "expression": { "kind": "rule", "rule": "loan.has-guarantor" } }""");
+            Validate,
+            """
+            { "version": 1, "contextSchema": "loan-application",
+              "expression": { "kind": "rule", "rule": "loan.has-guarantor" } }
+            """);
 
         var error = Assert.Single(response.Json.GetProperty("errors").EnumerateArray());
         Assert.Equal("definition-invalid", error.GetProperty("code").GetString());

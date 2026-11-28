@@ -41,7 +41,7 @@ public sealed class MetricsTests
     [Theory]
     [InlineData("""{ "ruleSetId": "unknown", "context": {} }""")]
     [InlineData("""{ "ruleSetId": "loan-eligibility", "context": {} }""")]
-    [InlineData("""{ "expression": { "kind": "nand" }, "context": {} }""")]
+    [InlineData("""{ "contextSchema": "loan-application", "expression": { "kind": "nand" }, "context": {} }""")]
     [InlineData("{")]
     public async Task A_request_without_a_decision_is_not_counted_or_timed(string body)
     {

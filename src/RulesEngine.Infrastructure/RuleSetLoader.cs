@@ -82,7 +82,7 @@ internal sealed class RuleSetLoader(
 
         if (document is not null)
         {
-            root = validator.ValidateExpression(document, limits, problems);
+            root = validator.ValidateContent(document, limits, problems);
         }
 
         // Checked even for an otherwise invalid file, so that all errors appear at once.
@@ -102,7 +102,12 @@ internal sealed class RuleSetLoader(
 
         // With no problem reported, the document and its tree are complete.
         var ruleSet = new RuleSet(
-            document!.Id!, document.Version!.Value, document.Description, document.Mode, root!);
+            document!.Id!,
+            document.Version!.Value,
+            document.Description,
+            document.Mode,
+            root!,
+            document.ContextSchema!);
         ruleSets.Add(new LoadedRuleSet(ruleSet, document.Json));
         return true;
     }

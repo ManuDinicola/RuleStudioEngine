@@ -23,11 +23,16 @@ internal static class Requests
         }
         """;
 
+    /// <summary>The context schema member of an inline request or a rule-set definition.</summary>
+    public const string Schema = """
+        "contextSchema": "loan-application"
+        """;
+
     public const string Guarantor = """{ "kind": "rule", "rule": "loan.has-guarantor" }""";
 
     public static string ForRuleSet(string context = Context) =>
         $$"""{ "ruleSetId": "loan-eligibility", "context": {{context}} }""";
 
     public static string Inline(string expression, string context = Context) =>
-        $$"""{ "expression": {{expression}}, "context": {{context}} }""";
+        $$"""{ {{Schema}}, "expression": {{expression}}, "context": {{context}} }""";
 }

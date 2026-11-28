@@ -24,8 +24,12 @@ public sealed class OpenApiTests
                 "/api/v1/rulesets/{id}",
             ],
             paths.EnumerateObject().Select(path => path.Name).Order(StringComparer.Ordinal));
-        AssertBodyHas(paths, "/api/v1/evaluations", "ruleSetId", "ruleSetVersion", "expression", "context", "options");
-        AssertBodyHas(paths, "/api/v1/rulesets/validate", "id", "version", "description", "evaluationMode", "expression");
+        AssertBodyHas(
+            paths, "/api/v1/evaluations",
+            "ruleSetId", "ruleSetVersion", "expression", "contextSchema", "context", "options");
+        AssertBodyHas(
+            paths, "/api/v1/rulesets/validate",
+            "id", "version", "description", "evaluationMode", "contextSchema", "expression");
 
         var responses = paths.GetProperty("/api/v1/evaluations").GetProperty("post").GetProperty("responses");
         Assert.Equal(

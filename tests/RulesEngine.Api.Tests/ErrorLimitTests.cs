@@ -33,7 +33,7 @@ public sealed class ErrorLimitTests
 
         var response = await api.PostAsync(
             "/api/v1/rulesets/validate",
-            $$"""{ "id": "x", "version": 1, "expression": {{BadCountries(5000)}} }""");
+            $$"""{ "id": "x", "version": 1, {{Requests.Schema}}, "expression": {{BadCountries(5000)}} }""");
 
         Assert.Equal(HttpStatusCode.OK, response.Status);
         Assert.False(response.Json.GetProperty("valid").GetBoolean());

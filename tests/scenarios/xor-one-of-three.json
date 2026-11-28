@@ -3,6 +3,7 @@
   "ruleSet": {
     "id": "xor-example",
     "version": 1,
+    "contextSchema": "loan-application",
     "expression": {
       "kind": "xor",
       "children": [

@@ -6,4 +6,6 @@ namespace RulesEngine.Domain;
 /// <param name="Description">Optional description.</param>
 /// <param name="Mode">Default evaluation mode.</param>
 /// <param name="Root">Root of the expression tree.</param>
-public sealed record RuleSet(string Id, int Version, string? Description, EvaluationMode Mode, Node Root);
+/// <param name="ContextSchema">Id of the context schema every context of this rule set must fit.</param>
+public sealed record RuleSet(
+    string Id, int Version, string? Description, EvaluationMode Mode, Node Root, string ContextSchema);

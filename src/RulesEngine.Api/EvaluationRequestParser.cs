@@ -27,7 +27,8 @@ internal static class EvaluationRequestParser
 
     private static ParsedEvaluationRequest Parse(JsonElement body, List<ValidationError> errors)
     {
-        ReportUnknown(body, "", errors, "ruleSetId", "ruleSetVersion", "expression", "context", "options");
+        ReportUnknown(
+            body, "", errors, "ruleSetId", "ruleSetVersion", "expression", "contextSchema", "context", "options");
 
         var id = Optional(body, "ruleSetId");
         var version = Optional(body, "ruleSetVersion");
@@ -68,13 +69,49 @@ internal static class EvaluationRequestParser
             }
         }
 
+        var contextSchema = ParseContextSchema(body, id is not null, expression is not null, errors);
+
         var (mode, includeTrace) = ParseOptions(body, errors);
         var context = body.TryGetProperty("context", out var value) ? value : default;
 
         return errors.Count > 0
             ? new ParsedEvaluationRequest(null, false, errors)
             : new ParsedEvaluationRequest(
-                new EvaluationRequest(ruleSetId, ruleSetVersion, expression, context, mode), includeTrace, []);
+                new EvaluationRequest(ruleSetId, ruleSetVersion, expression, context, mode)
+                {
+                    ContextSchema = contextSchema,
+                },
+                includeTrace,
+                []);
+    }
+
+    // An inline expression must say what it is written against; a rule set already does.
+    private static string? ParseContextSchema(
+        JsonElement body, bool hasRuleSetId, bool hasExpression, List<ValidationError> errors)
+    {
+        const string name = ContextSchemaErrors.Location;
+        if (Optional(body, name) is not { } value)
+        {
+            if (hasExpression && !hasRuleSetId)
+            {
+                errors.Add(new ValidationError(name, "is required with 'expression'"));
+            }
+
+            return null;
+        }
+
+        var contextSchema = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        if (string.IsNullOrWhiteSpace(contextSchema))
+        {
+            errors.Add(new ValidationError(name, "must be a non-empty string"));
+        }
+
+        if (hasRuleSetId || !hasExpression)
+        {
+            errors.Add(new ValidationError(name, "is only allowed with 'expression'"));
+        }
+
+        return contextSchema;
     }
 
     private static (EvaluationMode? Mode, bool IncludeTrace) ParseOptions(

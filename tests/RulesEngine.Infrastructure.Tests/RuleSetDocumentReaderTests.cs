@@ -8,6 +8,10 @@ public sealed class RuleSetDocumentReaderTests
 {
     private const string Expression = """{ "kind": "rule", "rule": "loan.has-guarantor" }""";
 
+    private const string Schema = """
+        "contextSchema": "loan-application"
+        """;
+
     [Fact]
     public void The_spec_sample_reads_without_errors()
     {
@@ -19,6 +23,7 @@ public sealed class RuleSetDocumentReaderTests
         Assert.Equal(3, document.Version);
         Assert.Equal("Can the applicant get a consumer loan?", document.Description);
         Assert.Equal(EvaluationMode.ShortCircuit, document.Mode);
+        Assert.Equal("loan-application", document.ContextSchema);
         var root = Assert.IsType<GroupDefinition>(document.Expression);
         Assert.Equal("expression", root.Location);
         Assert.Equal(3, root.Children!.Count);
@@ -27,7 +32,7 @@ public sealed class RuleSetDocumentReaderTests
     [Fact]
     public void Description_and_evaluation_mode_are_optional()
     {
-        var (document, errors) = Read($$"""{ "id": "x", "version": 1, "expression": {{Expression}} }""");
+        var (document, errors) = Read($$"""{ "id": "x", "version": 1, {{Schema}}, "expression": {{Expression}} }""");
 
         Assert.Empty(errors);
         Assert.Null(document!.Description);
@@ -38,7 +43,7 @@ public sealed class RuleSetDocumentReaderTests
     public void Full_mode_is_read()
     {
         var (document, _) = Read(
-            $$"""{ "id": "x", "version": 1, "evaluationMode": "Full", "expression": {{Expression}} }""");
+            $$"""{ "id": "x", "version": 1, "evaluationMode": "Full", {{Schema}}, "expression": {{Expression}} }""");
 
         Assert.Equal(EvaluationMode.Full, document!.Mode);
     }
@@ -59,9 +64,22 @@ public sealed class RuleSetDocumentReaderTests
     [InlineData("\"id\": \"x\", \"id\": \"y\", \"version\": 1", "id", "appears more than once")]
     public void A_header_error_is_reported(string header, string location, string message)
     {
-        var (_, errors) = Read($$"""{ {{header}}, "expression": {{Expression}} }""");
+        var (_, errors) = Read($$"""{ {{header}}, {{Schema}}, "expression": {{Expression}} }""");
 
         Assert.Equal(new ValidationError(location, message), Assert.Single(errors));
+    }
+
+    [Theory]
+    [InlineData("", "is required")]
+    [InlineData("\"contextSchema\": null,", "must be a non-empty string")]
+    [InlineData("\"contextSchema\": \" \",", "must be a non-empty string")]
+    [InlineData("\"contextSchema\": 5,", "must be a non-empty string")]
+    public void A_context_schema_is_required_as_a_non_empty_string(string member, string message)
+    {
+        var (document, errors) = Read($$"""{ "id": "x", "version": 1, {{member}} "expression": {{Expression}} }""");
+
+        Assert.Null(document!.ContextSchema);
+        Assert.Equal(new ValidationError("contextSchema", message), Assert.Single(errors));
     }
 
     [Fact]
@@ -69,13 +87,13 @@ public sealed class RuleSetDocumentReaderTests
     {
         var (_, errors) = Read("""{ "version": 0, "expression": { "kind": "rule" } }""");
 
-        Assert.Equal(["id", "version", "expression.rule"], errors.Select(error => error.Location));
+        Assert.Equal(["id", "version", "contextSchema", "expression.rule"], errors.Select(error => error.Location));
     }
 
     [Fact]
     public void A_missing_expression_is_an_error()
     {
-        var (document, errors) = Read("""{ "id": "x", "version": 1 }""");
+        var (document, errors) = Read($$"""{ "id": "x", "version": 1, {{Schema}} }""");
 
         Assert.Null(document!.Expression);
         Assert.Equal(new ValidationError("expression", "is required"), Assert.Single(errors));

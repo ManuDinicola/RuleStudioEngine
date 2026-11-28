@@ -7,7 +7,7 @@ both evaluation modes, `ShortCircuit` and `Full`, and must give the same decisio
 |---|---|---|
 | `description` | no | What the case shows. |
 | `ruleSetId` | one of these two | A rule set shipped with the service. |
-| `ruleSet` | one of these two | A complete rule-set definition, in the format of section 5.1 of the spec. |
+| `ruleSet` | one of these two | A complete rule-set definition, in the format of section 5.1 of the spec, with the required `contextSchema`. |
 | `ruleSetVersion` | no | Only with `ruleSetId`; the highest version when left out. |
 | `context` | yes | The facts to evaluate. |
 | `expectedDecision` | yes | `true` or `false`. |

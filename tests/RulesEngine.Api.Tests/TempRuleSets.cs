@@ -10,7 +10,10 @@ internal sealed class TempRuleSets : IDisposable
     public void Add(string file, string id, int version) =>
         File.WriteAllText(
             System.IO.Path.Combine(Path, file),
-            $$"""{ "id": "{{id}}", "version": {{version}}, "expression": { "kind": "rule", "rule": "loan.has-guarantor" } }""");
+            $$"""
+            { "id": "{{id}}", "version": {{version}}, "contextSchema": "loan-application",
+              "expression": { "kind": "rule", "rule": "loan.has-guarantor" } }
+            """);
 
     public void Dispose() => _folder.Delete(recursive: true);
 }

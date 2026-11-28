@@ -20,8 +20,10 @@ public sealed class OpenApiContractTests : IAsyncLifetime
         Assert.Equal(["context"], Required(RequestSchema("/api/v1/evaluations")));
 
     [Fact]
-    public void A_rule_set_definition_requires_only_id_version_and_expression() =>
-        Assert.Equal(["expression", "id", "version"], Required(RequestSchema("/api/v1/rulesets/validate")));
+    public void A_rule_set_definition_requires_only_id_version_context_schema_and_expression() =>
+        Assert.Equal(
+            ["contextSchema", "expression", "id", "version"],
+            Required(RequestSchema("/api/v1/rulesets/validate")));
 
     [Fact]
     public void Response_fields_that_may_be_absent_are_not_required()

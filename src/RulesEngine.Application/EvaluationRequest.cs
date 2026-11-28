@@ -10,4 +10,11 @@ namespace RulesEngine.Application;
 /// <param name="Context">The facts to evaluate; may be undefined when the caller sent none.</param>
 /// <param name="Mode">Overrides the rule set's evaluation mode.</param>
 public sealed record EvaluationRequest(
-    string? RuleSetId, int? RuleSetVersion, JsonElement? Expression, JsonElement Context, EvaluationMode? Mode);
+    string? RuleSetId, int? RuleSetVersion, JsonElement? Expression, JsonElement Context, EvaluationMode? Mode)
+{
+    /// <summary>
+    /// Id of the context schema of an inline expression. Required with <see cref="Expression"/>; a rule set names its
+    /// own.
+    /// </summary>
+    public string? ContextSchema { get; init; }
+}

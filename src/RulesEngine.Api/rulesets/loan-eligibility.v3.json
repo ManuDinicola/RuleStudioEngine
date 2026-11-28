@@ -3,6 +3,7 @@
   "version": 3,
   "description": "Can the applicant get a consumer loan?",
   "evaluationMode": "ShortCircuit",
+  "contextSchema": "loan-application",
   "expression": {
     "kind": "and",
     "children": [
