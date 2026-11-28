@@ -19,6 +19,9 @@ export function useTestCaseList(ruleSetId: string) {
             });
             return parseExact(String(data)) as TestCase[];
         },
+        // Off: it would rebuild changed values as plain objects, and a number kept as written (see parseExact) would
+        // become `{ "rawJSON": … }`.
+        structuralSharing: false,
         // The contexts may hold personal data: they leave memory with the page that shows them.
         gcTime: 0,
     });
