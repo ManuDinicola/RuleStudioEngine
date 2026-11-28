@@ -461,6 +461,49 @@ one evaluation at a time. HTTP and request parsing are not included, and the con
 The inline p95 varied between runs on the same machine. The rules measured are the four sample rules, which do trivial work. On Windows, BenchmarkDotNet switches the power
 plan to High performance while it runs.
 
+## Rule Studio web app
+
+The SPA is in `src/RuleStudio.Web` (React, TypeScript, Vite). It needs Node.js 24. The Studio host serves its build
+from `src/RuleStudio.Api/wwwroot`, which is not committed:
+
+```sh
+cd src/RuleStudio.Web
+npm ci
+npm run build
+cd ../RuleStudio.Api
+dotnet run --no-launch-profile -- --environment Development --urls http://localhost:5000 \
+  --ConnectionStrings:RuleStudio="<connection string>"
+```
+
+Then open http://localhost:5000. The host does not start without a connection string; rule sets and conditions need
+that database (see `deploy/db/roles.sql` for its roles), and the catalog and checks need an engine on port 8080.
+
+While working on the SPA, keep the host running and start the dev server with `npm run dev` (http://localhost:5173).
+It passes `/api`, `/auth`, `/openapi` and `/health` on to `http://localhost:5000`, or to `STUDIO_API_URL`.
+
+| Script | Does |
+|---|---|
+| `npm run lint` | ESLint and the Prettier check (`npm run format` fixes the layout) |
+| `npm run typecheck` | The TypeScript compiler, strict |
+| `npm test` | Vitest with React Testing Library |
+| `npm run build` | Type check and production build into the host's `wwwroot` |
+| `npm run gen:api` | The API types, `src/api/schema.d.ts`, from `openapi.json` |
+
+`openapi.json` is the committed snapshot of the host's OpenAPI document, and a .NET test fails when the two differ.
+After a change to the API, rewrite both files and commit them (PowerShell):
+
+```powershell
+$env:UPDATE_OPENAPI = '1'
+dotnet test tests/RuleStudio.Api.Tests --filter FullyQualifiedName~OpenApiContractTests
+Remove-Item Env:UPDATE_OPENAPI
+cd src/RuleStudio.Web; npm run gen:api
+```
+
+Calls go through `api` (`src/api/client.ts`): it adds the antiforgery token to changing calls and throws an
+`ApiError` for every call that does not succeed. Every text of the UI is in `src/strings.ts`. The components in
+`src/components/ui` are from [shadcn/ui](https://ui.shadcn.com). The host's content security policy allows no inline
+script and nothing from another origin, so every asset is part of the build.
+
 ## Layout
 
 | Project | Holds |

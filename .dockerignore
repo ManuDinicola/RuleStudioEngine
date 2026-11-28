@@ -7,3 +7,5 @@
 .claude/
 .superpowers/
 .vs/
+**/node_modules/
+src/RuleStudio.Api/wwwroot/

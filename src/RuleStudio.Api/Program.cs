@@ -5,6 +5,7 @@ using RuleStudio.Api.Auth;
 using RuleStudio.Api.Catalog;
 using RuleStudio.Api.Conditions;
 using RuleStudio.Api.Me;
+using RuleStudio.Api.OpenApi;
 using RuleStudio.Api.RuleSets;
 using RuleStudio.Api.Security;
 using RuleStudio.Api.TestCases;
@@ -45,7 +46,7 @@ builder.Services.AddExceptionHandler<UnexpectedErrorHandler>();
 
 // Parameters that cannot be bound throw, so that UnexpectedErrorHandler answers them as request-invalid.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
-builder.Services.AddOpenApi();
+builder.Services.AddStudioOpenApi();
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
 var app = builder.Build();
