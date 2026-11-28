@@ -1,0 +1,60 @@
+extern alias engine;
+
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using RuleStudio.Application.Engine;
+using RuleStudio.Infrastructure.Engine;
+using RulesEngine.Application;
+
+namespace RuleStudio.Api.Tests.Engine;
+
+/// <summary>
+/// The real engine in a test server (Development, so it accepts DevAuth) and a Studio whose engine client sends its
+/// requests to it.
+/// </summary>
+internal sealed class EngineInMemory : IAsyncDisposable
+{
+    private readonly WebApplicationFactory<engine::Program> _engine;
+
+    public EngineInMemory(string? failingRule = null, TimeProvider? time = null)
+    {
+        var factory = new WebApplicationFactory<engine::Program>();
+        _engine = failingRule is null
+            ? factory
+            : factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+                services => Break(services, failingRule)));
+
+        Studio = new StudioApi().WithServices(services =>
+        {
+            services.AddHttpClient(EngineHttp.ClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => new CountingHandler(Requests, _engine.Server.CreateHandler()));
+            if (time is not null)
+            {
+                services.AddSingleton(time);
+            }
+        });
+    }
+
+    public StudioApi Studio { get; }
+
+    /// <summary>The path of every request Studio sent to the engine.</summary>
+    public List<string> Requests { get; } = [];
+
+    public IEngineClient Client => Studio.Services.GetRequiredService<IEngineClient>();
+
+    public async ValueTask DisposeAsync()
+    {
+        await Studio.DisposeAsync();
+        await _engine.DisposeAsync();
+    }
+
+    // Makes one registered rule throw, as a broken rule would.
+    private static void Break(IServiceCollection services, string ruleId)
+    {
+        var real = services.Single(service => service.ServiceType == typeof(IRuleRegistry));
+        services.Remove(real);
+        services.AddSingleton<IRuleRegistry>(provider =>
+            new BrokenRuleRegistry((IRuleRegistry)real.ImplementationFactory!(provider), ruleId));
+    }
+}

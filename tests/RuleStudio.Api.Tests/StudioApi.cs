@@ -29,6 +29,10 @@ internal sealed class StudioApi : WebApplicationFactory<Program>
     private readonly Dictionary<string, string> _settings = new()
     {
         ["ConnectionStrings:RuleStudio"] = UnreachableDatabase,
+
+        // Never reached: a test that calls the engine replaces the client's handler.
+        ["RuleStudio:Engine:BaseUrl"] = "https://engine.invalid/",
+        ["RuleStudio:Engine:Scope"] = "api://engine.invalid/.default",
     };
 
     private readonly List<Action<IServiceCollection>> _services = [];
