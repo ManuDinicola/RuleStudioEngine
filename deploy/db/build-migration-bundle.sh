@@ -17,6 +17,8 @@ runtime="${1:-}"
 output="${2:-artifacts/efbundle}"
 
 dotnet tool restore
+# dotnet ef needs a restored project: on a clean checkout nothing has restored it yet.
+dotnet restore src/RuleStudio.Infrastructure/RuleStudio.Infrastructure.csproj
 dotnet ef migrations bundle \
     --project src/RuleStudio.Infrastructure \
     --configuration Release \

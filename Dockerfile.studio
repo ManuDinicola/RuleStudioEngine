@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1
+
+# Rule Studio: the API and the SPA in one image.
+
+FROM node:24-bookworm-slim AS web
+WORKDIR /source/src/RuleStudio.Web
+# The lock file first, so that installed packages are cached until a dependency changes.
+COPY src/RuleStudio.Web/package.json src/RuleStudio.Web/package-lock.json src/RuleStudio.Web/.npmrc ./
+RUN npm ci --no-audit --no-fund
+COPY src/RuleStudio.Web/ ./
+# Writes into ../RuleStudio.Api/wwwroot.
+RUN npm run build
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /source
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY src/RuleStudio.Domain/RuleStudio.Domain.csproj src/RuleStudio.Domain/
+COPY src/RuleStudio.Application/RuleStudio.Application.csproj src/RuleStudio.Application/
+COPY src/RuleStudio.Infrastructure/RuleStudio.Infrastructure.csproj src/RuleStudio.Infrastructure/
+COPY src/RuleStudio.Api/RuleStudio.Api.csproj src/RuleStudio.Api/
+RUN dotnet restore src/RuleStudio.Api/RuleStudio.Api.csproj
+
+COPY src/RuleStudio.Domain/ src/RuleStudio.Domain/
+COPY src/RuleStudio.Application/ src/RuleStudio.Application/
+COPY src/RuleStudio.Infrastructure/ src/RuleStudio.Infrastructure/
+COPY src/RuleStudio.Api/ src/RuleStudio.Api/
+COPY --from=web /source/src/RuleStudio.Api/wwwroot/ src/RuleStudio.Api/wwwroot/
+RUN dotnet publish src/RuleStudio.Api/RuleStudio.Api.csproj \
+    --configuration Release --no-restore --output /publish -p:UseAppHost=false
+
+# The folder for the Data Protection keys. A new named volume mounted on it takes over its owner.
+RUN mkdir /keys
+
+# Chiseled: no shell and no package manager, so there is no HEALTHCHECK. Probe /health/live and /health/ready.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled AS final
+WORKDIR /app
+COPY --from=build /publish ./
+COPY --from=build --chown=$APP_UID:$APP_UID /keys /keys
+
+# TLS ends at a proxy: name it in RuleStudio__TrustedProxies__0. Keep the Data Protection keys on a volume and set
+# RuleStudio__DataProtection__KeysPath to it (/keys), or every restart signs users out.
+# ASPNETCORE_ENVIRONMENT=Development lets every caller say who it is (DevAuth): local use only.
+ENV ASPNETCORE_HTTP_PORTS=8080
+EXPOSE 8080
+
+# The non-root user that the .NET images define.
+USER $APP_UID
+ENTRYPOINT ["dotnet", "RuleStudio.Api.dll"]

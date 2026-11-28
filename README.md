@@ -4,6 +4,37 @@ A stateless .NET 10 service that evaluates a JSON context against an ordered set
 `and`, `or`, `xor` and `not`, and returns a decision with its trace. Rules are code; configuration only combines and
 parameterises them. The full specification is in [docs/SPEC.md](docs/SPEC.md).
 
+## Rule Studio with docker compose
+
+The whole stack on this machine: PostgreSQL 18, the engine reading from it, and Rule Studio.
+
+```sh
+docker compose up --build        # then open http://127.0.0.1:5000
+docker compose down -v           # removes the containers and the data
+```
+
+> **Development only.** Both services run as Development with `DevAuth`, so every caller says who it is, with no
+> proof, and every password in `docker-compose.yml` is public. Never deploy the file or make its ports reachable from
+> another machine. For a real deployment see [Deploying Rule Studio](#deploying-rule-studio).
+
+- You are the user `developer` with the role Publisher.
+- Studio is on `127.0.0.1:5000`, the engine on `127.0.0.1:8080`; `STUDIO_PORT` and `ENGINE_PORT` change them. The
+  database has no port on this machine (`docker compose exec db psql -U postgres -d rules` opens a shell).
+- Requests must use the host name `127.0.0.1` or `localhost` (`AllowedHosts`).
+- Before the services start, three one-shot jobs run in turn: `db-roles` (`deploy/db/roles.sql`, then
+  `set-passwords.sh`), `migrate` (the migration bundle) and `db-grants` (`roles.sql` again). The engine connects as
+  `rules_engine`, Studio as `rules_studio`, the bundle as `rules_migrator`.
+- The database and Studio's Data Protection keys are on volumes: `docker compose down` without `-v` keeps them.
+
+The smoke test starts a stack of its own from clean, publishes a rule set and checks that the engine serves it within
+5 seconds, replaces the Studio container and publishes again with the old antiforgery token, checks the published
+addresses, the container users and the logs for passwords, and removes its stack. It needs `curl`, and on Windows
+Git Bash. `STUDIO_PORT` and `ENGINE_PORT` avoid ports in use:
+
+```sh
+STUDIO_PORT=15000 ENGINE_PORT=18080 sh deploy/smoke-test.sh
+```
+
 ## Run, test, measure
 
 You need the .NET 10 SDK (`global.json` selects it).
@@ -440,6 +471,49 @@ Run it on a clean copy of the repository, so that Windows and Linux build output
 - **The service speaks plain HTTP, and authenticates only the [two protected operations](#authentication).** TLS,
   and access control for everything else, belong to the API gateway. Port 8080 must not be reachable except through
   the gateway.
+
+### Deploying Rule Studio
+
+**Not tried against a real tenant, proxy or managed database**: only the compose stack above has been run.
+
+| Image | Build | Holds |
+|---|---|---|
+| Engine | `docker build -t rules-engine .` | The engine, as above; set `RulesEngine__RuleSetSource=Postgres` |
+| Studio | `docker build -f Dockerfile.studio -t rule-studio .` | API and SPA; chiseled, non-root, plain HTTP on 8080 |
+| Migrations | `docker build -f Dockerfile.migrate -t rule-studio-migrate .` | The EF Core migration bundle |
+
+For every release, before the new Studio starts:
+
+1. Run `deploy/db/roles.sql` as the database administrator, connected to the Studio database. It creates the roles
+   and the schema, and takes away what `PUBLIC` may do on that database and on schema `public`. It stops, changing
+   nothing, if one of its three roles has extra role attributes or is a member of another role.
+2. Once, give the roles passwords with `deploy/db/set-passwords.sh` or psql's `\password`: both send only a
+   hash. A statement that holds the password can end up in the server's log.
+3. Run the migrations image with the `rules_migrator` connection string in `ConnectionStrings__RuleStudio`: in the
+   environment, from the secret store, never as an argument. On an empty database the bundle logs one
+   `Failed executing DbCommand` for the history table that does not exist yet.
+4. Run `roles.sql` again: new tables get no rights until it runs.
+
+Studio's settings, as environment variables. Leave `ASPNETCORE_ENVIRONMENT` unset (Production): there is no
+`DevAuth` then, publishing needs a second person, and Studio does not start without Entra ID.
+
+| Variable | Meaning |
+|---|---|
+| `ConnectionStrings__RuleStudio` | The database, as `rules_studio`; with the server's TLS settings, and `GSS Encryption Mode=Disable` (the image has no Kerberos library) |
+| `AzureAd__Instance`, `AzureAd__TenantId`, `AzureAd__ClientId` | Studio's app registration, for one tenant. It defines the app roles `RuleStudio.Viewer`, `RuleStudio.Editor` and `RuleStudio.Publisher`, and has the redirect path `/signin-oidc` |
+| `AzureAd__ClientCredentials__0__...` | The registration's credential (Microsoft.Identity.Web), for sign-in and for the engine's token |
+| `RuleStudio__Engine__BaseUrl`, `RuleStudio__Engine__Scope` | The engine over `https`, and `<engine client id>/.default`; Studio's identity needs the app role `RulesEngine.Studio` |
+| `RuleStudio__DataProtection__KeysPath` | The folder of the Data Protection keys, `/keys` in the image: a volume that all instances share. Without it, a replaced container signs everyone out |
+| `RuleStudio__TrustedProxies__0`, `__1`, ... | The proxies that end TLS: IP addresses, or networks such as `10.1.0.0/16` |
+| `AllowedHosts` | Studio's public host name |
+
+- **Behind a TLS proxy**, name it in `RuleStudio__TrustedProxies`. Only from those addresses does Studio take
+  `X-Forwarded-Proto` and `X-Forwarded-For`; without that it takes requests for plain HTTP, and changes fail. Only
+  one hop is read, and the proxy must keep the `Host` header. `ASPNETCORE_FORWARDEDHEADERS_ENABLED` trusts every
+  caller, so Studio does not start with it.
+- **The key files are not encrypted** (ASP.NET Core logs a warning when it creates one). Whoever reads them can
+  forge a sign-in: only Studio may read the volume, and it needs encryption at rest. Encrypting the keys with a key
+  vault needs a package that this solution does not include.
 
 ## Performance
 

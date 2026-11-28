@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+
+# The migration bundle of the Studio database. Run it as rules_migrator, between two runs of deploy/db/roles.sql, and
+# before the new Studio starts. It reads its connection string from ConnectionStrings__RuleStudio.
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG TARGETARCH
+WORKDIR /source
+COPY .config/ .config/
+COPY global.json Directory.Build.props Directory.Packages.props .editorconfig ./
+COPY deploy/db/build-migration-bundle.sh deploy/db/
+COPY src/RuleStudio.Domain/ src/RuleStudio.Domain/
+COPY src/RuleStudio.Application/ src/RuleStudio.Application/
+COPY src/RuleStudio.Infrastructure/ src/RuleStudio.Infrastructure/
+RUN case "$TARGETARCH" in \
+        arm64) runtime=linux-arm64 ;; \
+        *) runtime=linux-x64 ;; \
+    esac \
+    && sh deploy/db/build-migration-bundle.sh "$runtime" /out/efbundle
+
+# The bundle is self-contained: it needs only the native libraries, not the .NET runtime.
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS final
+WORKDIR /app
+COPY --from=build /out/efbundle ./
+
+# The non-root user that the .NET images define.
+USER $APP_UID
+ENTRYPOINT ["./efbundle"]

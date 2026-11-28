@@ -39,6 +39,10 @@ try {
     dotnet tool restore
     if ($LASTEXITCODE -ne 0) { throw 'dotnet tool restore failed.' }
 
+    # dotnet ef needs a restored project: on a clean checkout nothing has restored it yet.
+    dotnet restore src/RuleStudio.Infrastructure/RuleStudio.Infrastructure.csproj
+    if ($LASTEXITCODE -ne 0) { throw 'dotnet restore failed.' }
+
     dotnet @bundle
     if ($LASTEXITCODE -ne 0) { throw 'The migration bundle was not built.' }
 }

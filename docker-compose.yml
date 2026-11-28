@@ -1,0 +1,121 @@
+# Rule Studio on this machine: PostgreSQL, the rules engine and Studio.
+#
+#   docker compose up --build          then open http://127.0.0.1:5000
+#   docker compose down -v             removes the containers and the data
+#
+# ##########################################################################################################
+# ##  DEVELOPMENT ONLY. NEVER DEPLOY THIS FILE, AND NEVER MAKE ITS PORTS REACHABLE FROM ANOTHER MACHINE.  ##
+# ##  The engine and Studio run as Development with DevAuth: every caller says who it is, with no proof.  ##
+# ##  Every password below is public. They are for this stack and nothing else.                           ##
+# ##########################################################################################################
+#
+# STUDIO_PORT (5000) and ENGINE_PORT (8080) change the ports on this machine. The database has none.
+
+name: rulestudio
+
+# Runs a psql script of deploy/db as the database administrator.
+x-admin-job: &admin-job
+  image: postgres:18
+  volumes:
+    - ./deploy/db:/db:ro
+
+x-admin-connection: &admin-connection
+  PGHOST: db
+  PGUSER: postgres
+  PGDATABASE: rules
+  PGPASSWORD: dev-only-postgres # development only
+
+services:
+  db:
+    image: postgres:18
+    # DB_LOG_STATEMENT=all is how deploy/smoke-test.sh checks that no password reaches the server in a statement.
+    command: ["postgres", "-c", "log_statement=${DB_LOG_STATEMENT:-none}"]
+    environment:
+      POSTGRES_DB: rules
+      POSTGRES_PASSWORD: dev-only-postgres # development only
+    volumes:
+      # PostgreSQL 18 keeps its data in a subfolder of this one.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: while the image sets the database up, it listens on its socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "rules"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # 1. The roles and the schema, then the passwords of the roles.
+  db-roles:
+    <<: *admin-job
+    environment:
+      <<: *admin-connection
+      RULES_MIGRATOR_PASSWORD: dev-only-migrator # development only
+      RULES_STUDIO_PASSWORD: dev-only-studio # development only
+      RULES_ENGINE_PASSWORD: dev-only-engine # development only
+    entrypoint: ["sh", "-c", "psql -q -v ON_ERROR_STOP=1 -f /db/roles.sql && sh /db/set-passwords.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # 2. The tables.
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.migrate
+    environment:
+      # In the environment, not on the command line. GSS is off: the image has no Kerberos library.
+      ConnectionStrings__RuleStudio: >-
+        Host=db;Database=rules;Username=rules_migrator;Password=dev-only-migrator;GSS Encryption Mode=Disable
+    depends_on:
+      db-roles:
+        condition: service_completed_successfully
+
+  # 3. The rights on the new tables.
+  db-grants:
+    <<: *admin-job
+    environment: *admin-connection
+    entrypoint: ["psql", "-q", "-v", "ON_ERROR_STOP=1", "-f", "/db/roles.sql"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development # DevAuth: development only
+      # Requests for another host name are refused, so that a web page cannot reach the stack through its own name.
+      AllowedHosts: localhost;127.0.0.1;engine
+      RulesEngine__RuleSetSource: Postgres
+      ConnectionStrings__RulesEngine: >-
+        Host=db;Database=rules;Username=rules_engine;Password=dev-only-engine;GSS Encryption Mode=Disable
+    ports:
+      - "127.0.0.1:${ENGINE_PORT:-8080}:8080"
+    depends_on:
+      db-grants:
+        condition: service_completed_successfully
+
+  studio:
+    build:
+      context: .
+      dockerfile: Dockerfile.studio
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development # DevAuth: development only
+      AllowedHosts: localhost;127.0.0.1
+      ConnectionStrings__RuleStudio: >-
+        Host=db;Database=rules;Username=rules_studio;Password=dev-only-studio;GSS Encryption Mode=Disable
+      RuleStudio__Engine__BaseUrl: http://engine:8080
+      RuleStudio__DataProtection__KeysPath: /keys
+    volumes:
+      - studio-keys:/keys
+    ports:
+      - "127.0.0.1:${STUDIO_PORT:-5000}:8080"
+    depends_on:
+      db-grants:
+        condition: service_completed_successfully
+      engine:
+        condition: service_started
+
+volumes:
+  db-data:
+  studio-keys:
