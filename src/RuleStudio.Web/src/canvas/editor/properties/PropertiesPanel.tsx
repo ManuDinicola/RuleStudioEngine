@@ -17,6 +17,10 @@ interface Props {
     catalog: Catalog;
     names: ReadonlyMap<string, string>;
     store: EditorStore;
+    /** By node id: the newer version a condition node can be updated to. */
+    newer: ReadonlyMap<string, number>;
+    onUpdateCondition: (nodeId: string) => void;
+    onEditCondition: (nodeId: string) => void;
 }
 
 /** The panel beside the canvas, for the one selected node (SPEC 2 section 6.4). */
@@ -40,8 +44,8 @@ export function PropertiesPanel({ ref, ...props }: Props & { ref: RefObject<HTML
                     key={node.id}
                     {...props}
                     node={node}
-                    // Where the focus goes when the node and its buttons are gone.
-                    onDeleted={() => ref.current?.focus()}
+                    // Where the focus goes when a button is gone, such as with its node.
+                    keepFocus={() => ref.current?.focus()}
                 />
             ) : (
                 <p className="text-sm text-muted-foreground">
@@ -58,8 +62,11 @@ function NodeProperties({
     names,
     store,
     node,
-    onDeleted,
-}: Props & { node: GraphNode; onDeleted: () => void }) {
+    newer,
+    onUpdateCondition,
+    onEditCondition,
+    keepFocus,
+}: Props & { node: GraphNode; keepFocus: () => void }) {
     const condition = catalog.conditions.find(
         (known) => known.id === node.condition?.id && known.version === node.condition.version,
     );
@@ -72,7 +79,20 @@ function NodeProperties({
             {node.type === 'gate' && (
                 <GateProperties graph={graph} node={node} names={names} store={store} />
             )}
-            {node.type === 'condition' && <ConditionProperties node={node} condition={condition} />}
+            {node.type === 'condition' && (
+                <ConditionProperties
+                    node={node}
+                    condition={condition}
+                    newer={newer.get(node.id)}
+                    onUpdate={() => {
+                        keepFocus();
+                        onUpdateCondition(node.id);
+                    }}
+                    onEdit={() => {
+                        onEditCondition(node.id);
+                    }}
+                />
+            )}
             {node.type === 'codeRule' && (
                 <CodeRuleProperties
                     node={node}
@@ -95,7 +115,7 @@ function NodeProperties({
                         size="sm"
                         className="text-destructive"
                         onClick={() => {
-                            onDeleted();
+                            keepFocus();
                             store.getState().removeNodes([node.id]);
                         }}
                     >

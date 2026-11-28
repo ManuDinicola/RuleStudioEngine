@@ -19,10 +19,12 @@ import { useCatalog, useCodeRules, useConditionList } from '@/catalog/queries';
 import { ProblemAlert } from '@/components/ProblemAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConditionEditorDialog } from '@/conditions/ConditionEditorDialog';
 import { strings } from '@/strings';
 import { BottomPanel } from './BottomPanel';
 import { decorate, invalidTargets, type Connecting, type Sizes } from './decorate';
 import { LeaveGuard } from './LeaveGuard';
+import { newerVersions } from './newer-versions';
 import { nodeNames } from './node-names';
 import { Palette } from './Palette';
 import { dragType, paletteItems, type PaletteItem } from './palette-items';
@@ -122,6 +124,23 @@ function Workspace({
     const [connecting, setConnecting] = useState<Connecting | null>(null);
     const [announcement, setAnnouncement] = useState('');
     const greyed = connecting ? invalidTargets(graph, connecting) : new Set<string>();
+    /** The open condition editor: for a new condition, or for the one of a node. */
+    const [conditionEditor, setConditionEditor] = useState<
+        { mode: 'create' } | { mode: 'edit'; nodeId: string; conditionId: string } | null
+    >(null);
+    const newer = newerVersions(graph, offered);
+    const updates = new Map(
+        [...newer].map(([nodeId, version]) => [
+            nodeId,
+            {
+                version,
+                label: strings.canvas.updateName(names.get(nodeId) ?? nodeId, version),
+                apply: () => {
+                    updateCondition(nodeId);
+                },
+            },
+        ]),
+    );
 
     const validation = useValidation(ruleSetId, graph);
     const errors = new Map<string, string[]>();
@@ -158,6 +177,22 @@ function Workspace({
         const state = store.getState();
         state.select([state.addNode({ ...item.node, position })]);
         setAnnouncement(text.added(item.label));
+    }
+
+    /** Moves one node to the newest version of its condition. */
+    function updateCondition(nodeId: string) {
+        const version = newer.get(nodeId);
+        if (version !== undefined) {
+            store.getState().setConditionVersion(nodeId, version);
+            setAnnouncement(text.updated(names.get(nodeId) ?? nodeId, version));
+        }
+    }
+
+    function editCondition(nodeId: string) {
+        const node = store.getState().graph.nodes.find((known) => known.id === nodeId);
+        if (node?.condition) {
+            setConditionEditor({ mode: 'edit', nodeId, conditionId: node.condition.id });
+        }
     }
 
     /** Adds in the middle of what the canvas shows. */
@@ -283,7 +318,13 @@ function Workspace({
             )}
             <div className="overflow-hidden rounded-lg border bg-background shadow-xs">
                 <div className="flex flex-col md:h-[calc(100vh-23rem)] md:min-h-[28rem] md:flex-row">
-                    <Palette items={items} onAdd={addInView} />
+                    <Palette
+                        items={items}
+                        onAdd={addInView}
+                        onCreateCondition={() => {
+                            setConditionEditor({ mode: 'create' });
+                        }}
+                    />
                     <div
                         ref={canvas}
                         data-testid="canvas"
@@ -325,7 +366,7 @@ function Workspace({
                             title={title}
                             className="[--xy-edge-stroke-selected:#2563eb] [&_.react-flow\_\_handle]:!size-3 [&_.react-flow\_\_handle.valid]:!bg-green-600 [&_.react-flow\_\_node:focus-visible]:!outline-2 [&_.react-flow\_\_node:focus-visible]:!outline-offset-4 [&_.react-flow\_\_node:focus-visible]:!outline-blue-600 [&_.react-flow\_\_node:focus-visible]:!outline-solid"
                             decorate={(drawn) =>
-                                decorate(drawn, selection, sizes, greyed, names, errors)
+                                decorate(drawn, selection, sizes, greyed, names, errors, updates)
                             }
                             onNodesChange={onNodesChange}
                             onEdgesChange={onEdgesChange}
@@ -366,6 +407,9 @@ function Workspace({
                         catalog={catalog}
                         names={names}
                         store={store}
+                        newer={newer}
+                        onUpdateCondition={updateCondition}
+                        onEditCondition={editCondition}
                     />
                 </div>
                 <BottomPanel
@@ -387,6 +431,23 @@ function Workspace({
             <p role="status" className="sr-only">
                 {saving.saved && !dirty ? strings.saving.saved : ''}
             </p>
+            {conditionEditor && (
+                <ConditionEditorDialog
+                    mode={conditionEditor.mode}
+                    conditionId={
+                        conditionEditor.mode === 'edit' ? conditionEditor.conditionId : undefined
+                    }
+                    contextSchema={graph.contextSchema}
+                    onSaved={(_, version) => {
+                        if (conditionEditor.mode === 'edit') {
+                            store.getState().setConditionVersion(conditionEditor.nodeId, version);
+                        }
+                    }}
+                    onClose={() => {
+                        setConditionEditor(null);
+                    }}
+                />
+            )}
             <LeaveGuard store={store} dirty={dirty} />
         </div>
     );

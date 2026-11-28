@@ -1,4 +1,4 @@
-import type { CanvasEdge, CanvasNode } from '@/canvas/flow';
+import type { CanvasEdge, CanvasNode, NodeUpdate } from '@/canvas/flow';
 import type { Graph } from '@/canvas/types';
 import { canConnect } from './rules';
 import type { Selection } from './store';
@@ -39,11 +39,12 @@ export function decorate(
     greyed: ReadonlySet<string>,
     names: ReadonlyMap<string, string>,
     errors: ReadonlyMap<string, string[]> = new Map(),
+    updates: ReadonlyMap<string, NodeUpdate> = new Map(),
 ): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
     return {
         nodes: flow.nodes.map((node) => ({
             ...node,
-            data: { ...node.data, errors: errors.get(node.id) },
+            data: { ...node.data, errors: errors.get(node.id), update: updates.get(node.id) },
             selected: selection.nodeIds.includes(node.id),
             ariaLabel: names.get(node.id),
             // The decision cannot be deleted.

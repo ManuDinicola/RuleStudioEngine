@@ -12,6 +12,15 @@ export interface CanvasNodeData extends Record<string, unknown> {
     result?: Overlay[string];
     /** The messages of the node's problems of severity error, which an editor adds. */
     errors?: string[];
+    /** The newer version a condition node can be updated to, which an editor adds. */
+    update?: NodeUpdate;
+}
+
+export interface NodeUpdate {
+    version: number;
+    /** What the button that updates the node is called. */
+    label: string;
+    apply: () => void;
 }
 
 export type CanvasNode = Node<CanvasNodeData>;
