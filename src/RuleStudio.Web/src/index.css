@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Light only: the dark: classes of the shadcn components need a .dark class, not the system's preference. */
+@custom-variant dark (&:is(.dark *));
+
 /* The colours of the shadcn/ui components: the neutral theme, light only. System fonts: nothing is downloaded. */
 :root {
     --radius: 0.625rem;

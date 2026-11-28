@@ -16,6 +16,7 @@
     "gen:api": "openapi-typescript openapi.json -o src/api/schema.d.ts && prettier --write --log-level warn src/api/schema.d.ts"
   },
   "dependencies": {
+    "@tanstack/react-query": "5.108.4",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.83.0",
@@ -23,6 +24,7 @@
     "radix-ui": "1.8.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-router": "7.18.7",
     "tailwind-merge": "3.7.1"
   },
   "devDependencies": {
