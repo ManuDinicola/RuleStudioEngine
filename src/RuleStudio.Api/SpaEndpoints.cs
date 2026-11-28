@@ -22,6 +22,9 @@ internal static class SpaEndpoints
         }
 
         app.MapFallback("{*path:file}", () => StudioProblems.NotFound()).AllowAnonymous();
+        // Ids may hold dots (loan.eligibility): under these pages the last segment is an id, not a file name.
+        app.MapFallbackToFile("/rule-sets/{*path}", "index.html").AllowAnonymous();
+        app.MapFallbackToFile("/conditions/{*path}", "index.html").AllowAnonymous();
         app.MapFallbackToFile("index.html").AllowAnonymous();
         return app;
     }
