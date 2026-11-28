@@ -1,13 +1,12 @@
 import { lazy, Suspense } from 'react';
 import type { RouteObject } from 'react-router';
+import { AuditPage } from '@/audit/AuditPage';
 import { CodeRulesPage } from '@/catalog/CodeRulesPage';
 import { Loading } from '@/components/Loading';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { PlaceholderPage } from '@/pages/PlaceholderPage';
 import { RuleSetPage } from '@/rule-sets/RuleSetPage';
 import { RuleSetListPage } from '@/rule-sets/RuleSetListPage';
 import { Layout } from '@/shell/Layout';
-import { strings } from '@/strings';
 
 const ConditionsPage = lazy(async () => ({
     default: (await import('@/conditions/ConditionsPage')).ConditionsPage,
@@ -51,7 +50,7 @@ export const routes: RouteObject[] = [
             { path: '/conditions', element: conditions },
             { path: '/conditions/:id', element: conditions },
             { path: '/code-rules', element: <CodeRulesPage /> },
-            { path: '/audit', element: <PlaceholderPage title={strings.nav.audit} /> },
+            { path: '/audit', element: <AuditPage /> },
             { path: '*', element: <NotFoundPage /> },
         ],
     },
