@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConditionEditorDialog } from '@/conditions/ConditionEditorDialog';
 import { strings } from '@/strings';
+import { useTestCases } from '@/test-cases/useTestCases';
 import { BottomPanel } from './BottomPanel';
 import { decorate, invalidTargets, type Connecting, type Sizes } from './decorate';
 import { LeaveGuard } from './LeaveGuard';
@@ -152,6 +153,7 @@ function Workspace({
     }
 
     const testRun = useTestRun(ruleSetId, graph);
+    const testCases = useTestCases(ruleSetId);
     const saving = useDraftSaving(ruleSetId, store, initialEtag, fit);
     useShortcuts(store, saving.saveNow);
 
@@ -423,6 +425,8 @@ function Workspace({
                     names={names}
                     onShow={show}
                     testRun={testRun}
+                    testCases={testCases}
+                    unsaved={dirty}
                     onImport={(imported) => {
                         store.getState().replace(imported);
                         fit();

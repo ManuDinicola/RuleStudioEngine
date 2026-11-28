@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/api/client';
+import { bodyWithContext, contextError } from '@/canvas/editor/test-run/parse-context';
 import { ContextProblemAlert } from '@/components/ContextProblemAlert';
 import { Field } from '@/components/Field';
+import { JsonEditor } from '@/components/json-editor/JsonEditor';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -15,42 +17,76 @@ import {
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { strings } from '@/strings';
-import { bodyWithContext } from './parse-context';
+import { testCasesKey } from './queries';
 
 const text = strings.testRun;
 
-/** Stores the context as a test case of the rule set (SPEC 2 section 6.6). Mounted while it is open. */
-export function SaveTestCaseDialog({
+/**
+ * Creates a test case, or replaces the one with `caseId`. With `editContext` the context can be changed here; without
+ * it, the given one is stored (SPEC 2 section 6.6). Mounted while it is open.
+ */
+export function TestCaseDialog({
     ruleSetId,
-    context,
-    decision,
+    caseId,
+    title,
+    description,
+    initialName = '',
+    initialExpected,
+    context: initialContext,
+    editContext,
     onSaved,
     onClose,
 }: {
     ruleSetId: string;
+    caseId?: string;
+    title: string;
+    description: string;
+    initialName?: string;
+    initialExpected?: boolean | null;
     context: string;
-    /** What a run of this context decided, if it was run. */
-    decision: boolean | null | undefined;
-    onSaved: (name: string) => void;
+    /** The context schema the editor checks against. */
+    editContext?: { schema: unknown };
+    onSaved?: (name: string) => void;
     onClose: () => void;
 }) {
-    const [name, setName] = useState('');
-    const [expected, setExpected] = useState(typeof decision === 'boolean' ? String(decision) : '');
+    const [name, setName] = useState(initialName);
+    const [expected, setExpected] = useState(
+        typeof initialExpected === 'boolean' ? String(initialExpected) : '',
+    );
+    const [typed, setTyped] = useState<string | null>(null);
+    // Until something is typed, the given one: an example may arrive after the dialog opened.
+    const context = typed ?? initialContext;
+    const [attempted, setAttempted] = useState(false);
+    const invalid = attempted ? contextError(context) : undefined;
     const queryClient = useQueryClient();
     const save = useMutation({
         mutationFn: async (members: { name: string; expectedDecision: boolean }) => {
-            await api.POST('/api/v1/rule-sets/{id}/test-cases', {
-                params: { path: { id: ruleSetId } },
-                body: { ...members, context: null },
-                bodySerializer: () => bodyWithContext(members, context),
-            });
+            const body = { ...members, context: null };
+            const bodySerializer = () => bodyWithContext(members, context);
+            if (caseId === undefined) {
+                await api.POST('/api/v1/rule-sets/{id}/test-cases', {
+                    params: { path: { id: ruleSetId } },
+                    body,
+                    bodySerializer,
+                });
+            } else {
+                await api.PUT('/api/v1/rule-sets/{id}/test-cases/{caseId}', {
+                    params: { path: { id: ruleSetId, caseId } },
+                    body,
+                    bodySerializer,
+                });
+            }
         },
         gcTime: 0,
         onSuccess: (_, members) => {
-            // The warning that there are no test cases goes away.
-            void queryClient.invalidateQueries({ queryKey: ['validation', ruleSetId] });
-            onSaved(members.name);
+            onSaved?.(members.name);
             onClose();
+        },
+        // Also after a refusal: the case may be gone or changed by now.
+        onSettled: () => {
+            void queryClient.invalidateQueries({ queryKey: testCasesKey(ruleSetId) });
+            // The warning that there are no test cases comes and goes.
+            void queryClient.invalidateQueries({ queryKey: ['validation', ruleSetId] });
         },
     });
     const incomplete = name.trim() === '' || expected === '';
@@ -64,17 +100,20 @@ export function SaveTestCaseDialog({
                 }
             }}
         >
-            <DialogContent>
+            <DialogContent
+                className={editContext && 'max-h-[calc(100vh-2rem)] overflow-auto sm:max-w-2xl'}
+            >
                 <DialogHeader>
-                    <DialogTitle>{text.saveTitle}</DialogTitle>
-                    <DialogDescription>{text.saveDescription}</DialogDescription>
+                    <DialogTitle>{title}</DialogTitle>
+                    <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
                 <form
                     noValidate
                     className="space-y-4"
                     onSubmit={(event) => {
                         event.preventDefault();
-                        if (!incomplete && !save.isPending) {
+                        setAttempted(true);
+                        if (!incomplete && !save.isPending && contextError(context) === undefined) {
                             save.mutate({
                                 name: name.trim(),
                                 expectedDecision: expected === 'true',
@@ -112,6 +151,20 @@ export function SaveTestCaseDialog({
                             </NativeSelect>
                         )}
                     </Field>
+                    {editContext && (
+                        <JsonEditor
+                            className="h-56"
+                            label={text.context}
+                            value={context}
+                            schema={editContext.schema}
+                            onChange={setTyped}
+                        />
+                    )}
+                    {invalid && (
+                        <p role="alert" className="text-sm text-destructive">
+                            {invalid}
+                        </p>
+                    )}
                     {save.error && (
                         <ContextProblemAlert title={text.saveFailed} error={save.error} />
                     )}

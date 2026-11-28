@@ -4,23 +4,27 @@ import { JsonEditor } from '@/components/json-editor/JsonEditor';
 import { ProblemAlert } from '@/components/ProblemAlert';
 import { Button } from '@/components/ui/button';
 import { strings } from '@/strings';
-import { SaveTestCaseDialog } from './SaveTestCaseDialog';
+import { TestCaseDialog } from '@/test-cases/TestCaseDialog';
 import { TestRunResult } from './TestRunResult';
 import type { TestRun } from './useTestRun';
 
 const text = strings.testRun;
 
-/** The test run tab: the context, Run, the outcome and Save as test case (SPEC 2 section 6.6). */
+/**
+ * The test run tab: the context, Run, the outcome and, for who may edit, Save as test case (SPEC 2 section 6.6).
+ */
 export function TestRunPanel({
     ruleSetId,
     testRun,
     names,
     onShow,
+    canSave = false,
 }: {
     ruleSetId: string;
     testRun: TestRun;
     names: ReadonlyMap<string, string>;
     onShow: (nodeId: string) => void;
+    canSave?: boolean;
 }) {
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState('');
@@ -47,18 +51,20 @@ export function TestRunPanel({
                     <Button size="sm" disabled={testRun.running} onClick={testRun.run}>
                         {testRun.running ? text.running : text.run}
                     </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                            if (testRun.check()) {
-                                setSaved('');
-                                setSaving(true);
-                            }
-                        }}
-                    >
-                        {text.saveCase}
-                    </Button>
+                    {canSave && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                if (testRun.check()) {
+                                    setSaved('');
+                                    setSaving(true);
+                                }
+                            }}
+                        >
+                            {text.saveCase}
+                        </Button>
+                    )}
                 </div>
                 <p role="status" className="text-sm">
                     {saved}
@@ -74,10 +80,12 @@ export function TestRunPanel({
                 )}
             </section>
             {saving && (
-                <SaveTestCaseDialog
+                <TestCaseDialog
                     ruleSetId={ruleSetId}
+                    title={text.saveTitle}
+                    description={text.saveDescription}
                     context={testRun.context}
-                    decision={testRun.decision}
+                    initialExpected={testRun.decision}
                     onSaved={(name) => {
                         setSaved(text.saved(name));
                     }}
