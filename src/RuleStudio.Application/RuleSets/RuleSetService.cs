@@ -66,26 +66,13 @@ public sealed class RuleSetService(
     {
         ArgumentNullException.ThrowIfNull(request);
         var name = request.Name?.Trim();
-        var description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
-        if (request.Id is not { Length: <= MaxIdLength } id || !Slug.IsValid(id))
+        var description = Description(request.Description);
+        if (HeaderProblem(request.Id, name, description) is { } invalid)
         {
-            return Invalid<RuleSetDetail>(
-                $"id: required, at most {MaxIdLength} characters: lower-case letters and digits, in parts joined by "
-                + "single dots or hyphens.");
+            return Invalid<RuleSetDetail>(invalid);
         }
 
-        if (string.IsNullOrEmpty(name) || name.Length > MaxNameLength || !InputText.IsClean(name))
-        {
-            return Invalid<RuleSetDetail>($"name: required, at most {MaxNameLength} characters, without U+0000.");
-        }
-
-        if (description is not null
-            && (description.Length > MaxDescriptionLength || !InputText.IsClean(description)))
-        {
-            return Invalid<RuleSetDetail>(
-                $"description: at most {MaxDescriptionLength} characters, without U+0000.");
-        }
-
+        var id = request.Id!;
         var schemas = await engine.GetContextSchemasAsync(ct).ConfigureAwait(false);
         if (schemas.FirstOrDefault(schema => schema.Id == request.ContextSchema) is not { } contextSchema)
         {
@@ -96,7 +83,7 @@ public sealed class RuleSetService(
         store.Add(new RuleSet
         {
             Id = id,
-            Name = name,
+            Name = name!,
             Description = description,
             ContextSchema = contextSchema.Id,
             CreatedAt = now,
@@ -117,7 +104,7 @@ public sealed class RuleSetService(
 
         return Success(new RuleSetDetail(
             new RuleSetListItem(
-                id, name, description, contextSchema.Id, null, true, user.Name, now, null, null, false),
+                id, name!, description, contextSchema.Id, null, true, user.Name, now, null, null, false),
             []));
     }
 
@@ -275,6 +262,28 @@ public sealed class RuleSetService(
         return await store.TrySaveAsync(ct).ConfigureAwait(false)
             ? Success(true)
             : Refused<bool>(RuleSetError.DraftConflict);
+    }
+
+    internal static string? Description(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    // What is wrong with the header of a new rule set; the name and the description are already trimmed.
+    internal static string? HeaderProblem(string? id, string? name, string? description)
+    {
+        if (id is not { Length: <= MaxIdLength } || !Slug.IsValid(id))
+        {
+            return $"id: required, at most {MaxIdLength} characters: lower-case letters and digits, in parts joined by "
+                + "single dots or hyphens.";
+        }
+
+        if (string.IsNullOrEmpty(name) || name.Length > MaxNameLength || !InputText.IsClean(name))
+        {
+            return $"name: required, at most {MaxNameLength} characters, without U+0000.";
+        }
+
+        return description is not null
+            && (description.Length > MaxDescriptionLength || !InputText.IsClean(description))
+                ? $"description: at most {MaxDescriptionLength} characters, without U+0000."
+                : null;
     }
 
     internal static string ETag(RuleSetDraft draft) =>

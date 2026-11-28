@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The audit events that match, newest first, a page at a time. */
+        get: operations["ListAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/code-rules": {
         parameters: {
             query?: never;
@@ -385,10 +402,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rule-sets/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creates a rule set with a draft from a SPEC 1 definition. */
+        post: operations["ImportRuleSet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rule-sets/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A version as a SPEC 1 definition, conditions inline; without a number, the active one. */
+        get: operations["ExportRuleSet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description One audit event. */
+        AuditItem: {
+            /**
+             * Format: int64
+             * @description Number of the event; later events have higher ones.
+             */
+            id: number;
+            /**
+             * Format: date-time
+             * @description When it happened.
+             */
+            occurredAt: string;
+            /** @description Who did it. */
+            actor: string;
+            /** @description What was done, such as `Published`. */
+            action: string;
+            /** @description `RuleSet`, `Condition` or `TestCase`. */
+            entityType: string;
+            /** @description The entity. */
+            entityId: string;
+            /**
+             * Format: int32
+             * @description The version it was about, if any.
+             */
+            entityVersion?: null | number;
+            details?: null | components["schemas"]["JsonElement"];
+        };
+        /** @description A page of audit events, newest first. */
+        AuditPage: {
+            /** @description The events of the page. */
+            items: components["schemas"]["AuditItem"][];
+            /**
+             * Format: int32
+             * @description How many events match, on all pages.
+             */
+            total: number;
+            /**
+             * Format: int32
+             * @description The page, from 1.
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description Events per page.
+             */
+            pageSize: number;
+        };
         /**
          * @description What the canvas editor stores for a draft or a published version. It may be incomplete: a half-built graph is a
          *     valid value of this type.
@@ -583,6 +681,20 @@ export interface components {
              */
             y: number;
         };
+        /** @description A rule set to import, as the caller sent it: any member may be missing. */
+        ImportRequest: {
+            /** @description Id of the new rule set, a slug. */
+            id: null | string;
+            /** @description Display name. */
+            name: null | string;
+            /** @description Optional description. */
+            description: null | string;
+            /**
+             * @description A SPEC 1 rule-set definition (ExpressionImporter). Its own `id`, `version` and
+             *     `description` are not used.
+             */
+            definition: components["schemas"]["JsonElement"];
+        };
         JsonElement: unknown;
         MeResponse: {
             name: string;
@@ -686,6 +798,24 @@ export interface components {
             lastPublishedAt: null | string;
             archived: boolean;
             versions: components["schemas"]["RuleSetVersionResponse"][];
+        };
+        /** @description One version as a SPEC 1 rule-set definition, with its conditions inline. */
+        RuleSetExport: {
+            /** @description Rule set id. */
+            id: string;
+            /**
+             * Format: int32
+             * @description Version number.
+             */
+            version: number;
+            /** @description The rule set's description; left out without one, as the engine accepts no null. */
+            description?: null | string;
+            /** @description Id of the context schema. */
+            contextSchema: string;
+            /** @description `ShortCircuit` or `Full`. */
+            evaluationMode: string;
+            /** @description The expression in the engine format. */
+            expression: components["schemas"]["JsonElement"];
         };
         /** @description A rule set and its state, as the list shows it. */
         RuleSetListItem: {
@@ -1047,6 +1177,61 @@ export interface operations {
             };
             /** @description Bad Gateway */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListAuditEvents: {
+        parameters: {
+            query?: {
+                entityType?: string;
+                entityId?: string;
+                actor?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2868,6 +3053,153 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportRuleSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetDetailResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ExportRuleSet: {
+        parameters: {
+            query?: {
+                version?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleSetExport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

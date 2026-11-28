@@ -274,7 +274,7 @@ public sealed class ConditionService(
     }
 
     // The expression of one condition node, as ExpressionBuilder writes it (SPEC 2 section 5.4).
-    private static JsonObject Expression(string id, string match, JsonElement clauses) => new()
+    internal static JsonObject Expression(string id, string match, JsonElement clauses) => new()
     {
         ["id"] = "condition",
         ["kind"] = "condition",

@@ -26,6 +26,12 @@ public interface IConditionStore
     /// </summary>
     Task<IReadOnlyList<Condition>> LockSharedAsync(IReadOnlyCollection<string> ids, CancellationToken ct);
 
+    /// <summary>
+    /// Starts a transaction and locks the conditions with these ids that exist, in id order, so that no one can add a
+    /// version to them or archive them until the unit of work ends. Saving the unit of work commits it.
+    /// </summary>
+    Task LockAsync(IReadOnlyCollection<string> ids, CancellationToken ct);
+
     /// <summary>The versions of a condition, newest first.</summary>
     Task<IReadOnlyList<ConditionVersion>> GetVersionsAsync(string id, CancellationToken ct);
 

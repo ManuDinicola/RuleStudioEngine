@@ -158,6 +158,7 @@ internal static class RuleSetEndpoints
         RuleSetError.TestsFailed => StudioProblems.TestsFailed(result.Detail, ("results", result.TestRun!.Results)),
         RuleSetError.TestsRequired => StudioProblems.TestsRequired(result.Detail),
         RuleSetError.FourEyesRequired => StudioProblems.FourEyesRequired(result.Detail),
+        RuleSetError.ImportInvalid => StudioProblems.ImportInvalid(result.Detail, ("problems", result.Problems)),
         _ => throw new InvalidOperationException($"Unknown rule set error {result.Error}."),
     };
 
@@ -168,7 +169,7 @@ internal static class RuleSetEndpoints
             draft.Graph, draft.BasedOnVersion, draft.UpdatedAt, draft.UpdatedBy, draft.Exists));
     }
 
-    private static RuleSetDetailResponse Response(RuleSetDetail detail, IReadOnlySet<int>? broken = null)
+    internal static RuleSetDetailResponse Response(RuleSetDetail detail, IReadOnlySet<int>? broken = null)
     {
         var item = detail.Item;
         return new RuleSetDetailResponse(

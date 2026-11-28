@@ -32,4 +32,7 @@ public enum RuleSetError
 
     /// <summary>The user was the last to edit the draft, so someone else has to publish it.</summary>
     FourEyesRequired,
+
+    /// <summary>The definition cannot be imported.</summary>
+    ImportInvalid,
 }

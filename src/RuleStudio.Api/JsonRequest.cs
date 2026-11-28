@@ -12,8 +12,14 @@ internal static class JsonRequest
     /// <summary>The largest body: 1 MB.</summary>
     public const int MaxBytes = 1024 * 1024;
 
+    /// <param name="request">The request.</param>
+    /// <param name="ct">Cancellation.</param>
+    /// <param name="options">
+    /// For a body that may nest deeper than the default of 64 levels, which is enough for any other.
+    /// </param>
     /// <returns>The value, or the problem to answer with.</returns>
-    public static async Task<(T? Value, IResult? Problem)> ReadAsync<T>(HttpRequest request, CancellationToken ct)
+    public static async Task<(T? Value, IResult? Problem)> ReadAsync<T>(
+        HttpRequest request, CancellationToken ct, JsonSerializerOptions? options = null)
         where T : class
     {
         if (request.ContentLength > MaxBytes)
@@ -36,15 +42,17 @@ internal static class JsonRequest
 
         try
         {
-            // The default depth of 64 is more than any request needs.
-            using var document = JsonDocument.Parse(body.GetBuffer().AsMemory(0, (int)body.Length));
+            options ??= JsonSerializerOptions.Web;
+            using var document = JsonDocument.Parse(
+                body.GetBuffer().AsMemory(0, (int)body.Length),
+                new JsonDocumentOptions { MaxDepth = options.MaxDepth });
             if (!InputText.IsClean(document.RootElement))
             {
                 return (null, StudioProblems.RequestInvalid(
                     "The body has text with an unpaired surrogate or U+0000."));
             }
 
-            return document.RootElement.Deserialize<T>(JsonSerializerOptions.Web) is { } value
+            return document.RootElement.Deserialize<T>(options) is { } value
                 ? (value, null)
                 : (null, StudioProblems.RequestInvalid("A body is required."));
         }
