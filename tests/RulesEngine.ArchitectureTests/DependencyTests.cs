@@ -54,6 +54,28 @@ public sealed class DependencyTests
             "Microsoft.EntityFrameworkCore",
             "Dapper");
 
+    // The development scheme believes whatever a caller says. EngineAuthentication registers it only in Development,
+    // so nothing else may name it.
+    [Fact]
+    public void Only_the_gated_registration_uses_the_development_scheme_handler() =>
+        Assert.Equal(
+            ["DevAuthHandler.cs", "EngineAuthentication.cs"],
+            EngineFiles("*.cs", "DevAuthHandler"));
+
+    [Fact]
+    public void Only_the_development_settings_turn_the_development_scheme_on() =>
+        Assert.Equal(["appsettings.Development.json"], EngineFiles("appsettings*.json", "DevAuth"));
+
+    /// <summary>The names of the engine's source files, build output aside, that contain the text.</summary>
+    private static IEnumerable<string> EngineFiles(string pattern, string text) =>
+        Directory.EnumerateDirectories(Path.Combine(RepositoryRoot(), "src"), "RulesEngine.*")
+            .SelectMany(project => Directory.EnumerateFiles(project, pattern, SearchOption.AllDirectories)
+                .Where(file => Path.GetRelativePath(project, file).Split(Path.DirectorySeparatorChar)[0]
+                    is not ("bin" or "obj")))
+            .Where(file => File.ReadAllText(file).Contains(text, StringComparison.Ordinal))
+            .Select(file => Path.GetFileName(file))
+            .Order(StringComparer.Ordinal);
+
     private static void AssertNoDependency(string assemblyName, params string[] forbidden)
     {
         // Collecting coverage injects a tracker type, which uses System.IO, into the assembly under test.
@@ -67,7 +89,10 @@ public sealed class DependencyTests
         Assert.True(result.IsSuccessful, string.Join(", ", result.FailingTypeNames ?? []));
     }
 
-    private static XDocument LoadProject(string project)
+    private static XDocument LoadProject(string project) =>
+        XDocument.Load(Path.Combine(RepositoryRoot(), "src", project, project + ".csproj"));
+
+    private static string RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "RulesEngine.slnx")))
@@ -76,6 +101,6 @@ public sealed class DependencyTests
         }
 
         Assert.NotNull(directory);
-        return XDocument.Load(Path.Combine(directory.FullName, "src", project, project + ".csproj"));
+        return directory.FullName;
     }
 }

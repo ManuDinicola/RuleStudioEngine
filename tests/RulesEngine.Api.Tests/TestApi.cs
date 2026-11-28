@@ -26,6 +26,15 @@ internal sealed class TestApi : WebApplicationFactory<Program>
     /// <summary>Overrides the default minimum log level of the service.</summary>
     public bool CaptureDefaultLevels { get; init; }
 
+    /// <summary>
+    /// The <c>Authorization</c> header of every request. By default a caller with the Studio role, which inline
+    /// expressions and rule-set validation require; null sends none.
+    /// </summary>
+    public string? Authorization { get; init; } = Requests.StudioAuthorization;
+
+    /// <summary>The host environment. Null keeps the test host's default, Development.</summary>
+    public string? EnvironmentName { get; init; }
+
     /// <summary>One entry per count of <c>rules.errors</c>: the rule tag.</summary>
     public IReadOnlyList<string> RuleErrors
     {
@@ -79,8 +88,22 @@ internal sealed class TestApi : WebApplicationFactory<Program>
         return client;
     }
 
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        if (Authorization is not null)
+        {
+            client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", Authorization);
+        }
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        if (EnvironmentName is not null)
+        {
+            builder.UseEnvironment(EnvironmentName);
+        }
+
         foreach (var (key, value) in _settings)
         {
             builder.UseSetting(key, value);

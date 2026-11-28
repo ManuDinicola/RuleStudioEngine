@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Extensions.Options;
 using RulesEngine.Application;
 using RulesEngine.Domain;
@@ -21,6 +22,8 @@ internal static class EvaluationEndpoints
             .DescribesBodyProperty("expression", ExpressionDescription.Text)
             .Produces<EvaluationResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status415UnsupportedMediaType)
@@ -41,6 +44,12 @@ internal static class EvaluationEndpoints
         if (body.Problem is { } problem)
         {
             return problem;
+        }
+
+        // Before the request is validated, so that a caller without the role learns nothing about its expression.
+        if (IsInline(body.Json) && StudioAccess.Check(http.HttpContext) is { } refusal)
+        {
+            return refusal;
         }
 
         var parsed = EvaluationRequestParser.Parse(body.Json);
@@ -118,6 +127,10 @@ internal static class EvaluationEndpoints
                 throw new InvalidOperationException($"Unknown outcome '{outcome.GetType().Name}'.");
         }
     }
+
+    // As in the parser, a null field counts as absent.
+    private static bool IsInline(JsonElement body) =>
+        body.TryGetProperty("expression", out var expression) && expression.ValueKind != JsonValueKind.Null;
 
     private static TraceEntryResponse ToResponse(TraceEntry entry) =>
         new()

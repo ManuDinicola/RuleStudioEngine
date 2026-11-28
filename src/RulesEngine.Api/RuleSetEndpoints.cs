@@ -25,6 +25,8 @@ internal static class RuleSetEndpoints
             .DescribesBodyProperty("expression", ExpressionDescription.Text)
             .Produces<ValidationResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status415UnsupportedMediaType);
     }
@@ -68,6 +70,11 @@ internal static class RuleSetEndpoints
         IOptions<RulesEngineOptions> options,
         CancellationToken ct)
     {
+        if (StudioAccess.Check(http.HttpContext) is { } refusal)
+        {
+            return refusal;
+        }
+
         var settings = options.Value;
         var body = await RequestBody.ReadObjectAsync(http, settings.MaxRequestBodyBytes, ct).ConfigureAwait(false);
         if (body.Problem is { } problem)

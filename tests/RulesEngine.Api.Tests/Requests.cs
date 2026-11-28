@@ -4,6 +4,9 @@ internal static class Requests
 {
     public const string Evaluations = "/api/v1/evaluations";
 
+    /// <summary>The development header of a caller with the Studio role.</summary>
+    public const string StudioAuthorization = "DevAuth RulesEngine.Studio";
+
     /// <summary>The context of section 6.1 of the spec.</summary>
     public const string Context = """
         {
