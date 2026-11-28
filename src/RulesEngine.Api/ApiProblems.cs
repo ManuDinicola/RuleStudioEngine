@@ -32,6 +32,12 @@ internal static class ApiProblems
     public static IResult RuleSetNotFound() =>
         Create(StatusCodes.Status404NotFound, "ruleset-not-found", "The rule set or version does not exist.");
 
+    public static IResult RuleSetUnavailable() =>
+        Create(
+            StatusCodes.Status503ServiceUnavailable,
+            "ruleset-unavailable",
+            "The rule set version exists but cannot be served now.");
+
     public static IResult PayloadTooLarge() =>
         Create(StatusCodes.Status413PayloadTooLarge, "payload-too-large", "The request body is too large.");
 

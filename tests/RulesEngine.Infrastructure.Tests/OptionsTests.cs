@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using RulesEngine.Infrastructure.Postgres;
 
 namespace RulesEngine.Infrastructure.Tests;
 
@@ -17,6 +18,38 @@ public sealed class OptionsTests
         Assert.Equal(10, options.MaxDepth);
         Assert.Equal(200, options.MaxNodes);
         Assert.Equal(262144, options.MaxRequestBodyBytes);
+        Assert.Equal(RuleSetSource.Files, options.RuleSetSource);
+        Assert.Equal(60, options.PollSeconds);
+    }
+
+    [Fact]
+    public void The_postgres_source_needs_a_connection_string()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["RulesEngine:RuleSetSource"] = "Postgres" })
+            .Build();
+
+        var thrown = Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddRuleSets(configuration));
+
+        Assert.Contains("ConnectionStrings:RulesEngine", thrown.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_postgres_source_replaces_the_file_loading()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["RulesEngine:RuleSetSource"] = "Postgres",
+                ["ConnectionStrings:RulesEngine"] = "Host=localhost;Database=rules",
+            })
+            .Build();
+
+        var services = new ServiceCollection().AddRuleSets(configuration);
+
+        var hosted = services.Where(service => service.ServiceType == typeof(IHostedService))
+            .Select(service => service.ImplementationType);
+        Assert.Equal([typeof(PostgresRuleSetListener)], hosted);
     }
 
     [Theory]
@@ -25,6 +58,7 @@ public sealed class OptionsTests
     [InlineData("MaxDepth", "101")]
     [InlineData("MaxNodes", "0")]
     [InlineData("MaxRequestBodyBytes", "0")]
+    [InlineData("PollSeconds", "0")]
     public async Task Invalid_settings_stop_the_host_from_starting(string setting, string value)
     {
         using var host = BuildHost(setting, value);

@@ -252,6 +252,29 @@ Evaluations in progress finish on the version they started with.
 - Replace several files at once where you can, for example by swapping the folder. Files copied one by one more than
   half a second apart can count a failure, or briefly mix old and new rule sets.
 
+### Rule sets from PostgreSQL
+
+With `RuleSetSource` set to `Postgres`, the engine reads the versions that Rule Studio publishes, instead of the
+folder. The connection string is `ConnectionStrings:RulesEngine` (environment variable
+`ConnectionStrings__RulesEngine`); without one the service does not start.
+
+- The engine loads every `Published` row of `rules.rule_set_version` whose `rules.rule_set` row has `archived_at` null.
+  Retired versions and archived rule sets answer `404`.
+- Each row becomes a definition: `id` (`rule_set_id`), `version`, `description` (of the rule set), `evaluationMode`,
+  `contextSchema` and `expression`. The `expression` column holds the expression only. `GET /api/v1/rulesets/{id}`
+  returns that definition.
+- The engine role needs `connect` on the database, `usage` on schema `rules` and `select` on `rules.rule_set` and
+  `rules.rule_set_version`, nothing else.
+- It reloads everything on each notification on channel `rules_changed` (any payload), after each reconnection of
+  that listening connection, and every `PollSeconds` in case a notification was lost. A change is served within 5
+  seconds of the `NOTIFY`.
+- A version that fails validation, for example because a rule it uses was removed, is logged, counted in
+  `rules.ruleset.invalid` and answers `503` `ruleset-unavailable`. The rest keeps working. If it is the highest
+  version, requests without a version get `503` too: a lower version is never served in its place.
+- The service starts without the database: it is alive at once and ready after the first successful load (an empty
+  table counts). Until then rule-set requests answer `503`. A failed load keeps the rule sets already loaded, logs an
+  error and increases `rules.ruleset.reload.failures`. Loading and listening retry with backoff (1 to 30 seconds).
+
 ## Authentication
 
 Two operations need the app role `RulesEngine.Studio`: an evaluation with an inline `expression`, and
@@ -296,7 +319,9 @@ settings stop startup. They are read once.
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `RuleSetSource` | `Files` | `Files` (the rule-set folder) or `Postgres` ([rule sets from PostgreSQL](#rule-sets-from-postgresql)) |
 | `RuleSetsPath` | `rulesets` | Rule-set folder; relative paths start at the content root, which is the working directory |
+| `PollSeconds` | `60` | With `Postgres`, how often everything is reloaded besides notifications (1 to 86400) |
 | `AllowInlineExpressions` | `true` | Whether callers may send an `expression` |
 | `MaxDepth` | `10` | Deepest expression (1 to 100) |
 | `MaxNodes` | `200` | Most nodes in one expression; also applies to rule-set files |
@@ -315,7 +340,7 @@ The OpenAPI document is at `/openapi/v1.json`.
 | GET | `/api/v1/rulesets` | Loaded rule sets and versions |
 | GET | `/api/v1/rulesets/{id}?version=` | One definition, as written |
 | POST | `/api/v1/rulesets/validate` | `200` with `valid` and `errors` |
-| GET | `/health/live`, `/health/ready` | Liveness; readiness once a valid snapshot is loaded |
+| GET | `/health/live`, `/health/ready` | Liveness; readiness once the rule sets are loaded |
 
 Errors are Problem Details; switch on `type`. No response ever holds a partial decision.
 
@@ -330,6 +355,7 @@ Errors are Problem Details; switch on `type`. No response ever holds a partial d
 | `unsupported-media-type` | 415 |
 | `expression-invalid` | 422 |
 | `rule-failed` (with `ruleId`, `path`, `nodeId`, `evaluationId`), `internal-error` | 500 |
+| `ruleset-unavailable` (PostgreSQL source: the version failed validation, or nothing is loaded yet) | 503 |
 
 The errors of `request-invalid`, `expression-invalid` and the validate endpoint are
 `{ "location", "message", "code", "nodeId"? }`. `code` is one of:
@@ -378,6 +404,7 @@ messages**, because a message can quote request data. Do not set log levels to `
 | `rules.evaluation.duration` | histogram (ms) | `ruleset` |
 | `rules.errors` | counter | `rule` |
 | `rules.ruleset.reload.failures` | counter | |
+| `rules.ruleset.invalid` | counter, once per invalid version per load (PostgreSQL source) | `ruleset`, `version` |
 
 Inline expressions are tagged `(inline)`.
 

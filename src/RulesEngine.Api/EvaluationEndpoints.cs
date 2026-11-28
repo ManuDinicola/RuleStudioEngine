@@ -28,7 +28,8 @@ internal static class EvaluationEndpoints
             .ProducesProblem(StatusCodes.Status413PayloadTooLarge)
             .ProducesProblem(StatusCodes.Status415UnsupportedMediaType)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
-            .ProducesProblem(StatusCodes.Status500InternalServerError);
+            .ProducesProblem(StatusCodes.Status500InternalServerError)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
     private static async Task<IResult> EvaluateAsync(
         HttpRequest http,
@@ -119,6 +120,9 @@ internal static class EvaluationEndpoints
 
             case RuleSetNotFound:
                 return ApiProblems.RuleSetNotFound();
+
+            case RuleSetUnavailable:
+                return ApiProblems.RuleSetUnavailable();
 
             case ExpressionInvalid invalid:
                 return ApiProblems.ExpressionInvalid(invalid.Errors);

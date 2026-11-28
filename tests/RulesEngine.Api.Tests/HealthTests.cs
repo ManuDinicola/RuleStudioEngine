@@ -78,6 +78,8 @@ public sealed class HealthTests
     {
         public IReadOnlyList<RuleSet> RuleSets => [];
 
+        public bool IsLoaded => false;
+
         public bool TryGet(string id, int? version, [NotNullWhen(true)] out RuleSet? ruleSet)
         {
             ruleSet = null;
@@ -89,5 +91,7 @@ public sealed class HealthTests
             definition = default;
             return false;
         }
+
+        public bool IsUnavailable(string id, int? version) => true;
     }
 }

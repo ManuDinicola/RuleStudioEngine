@@ -6,6 +6,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../RulesEngine.Application/RulesEngine.Application.csproj" />
     <ProjectReference Include="../RulesEngine.Domain/RulesEngine.Domain.csproj" />
   </ItemGroup>

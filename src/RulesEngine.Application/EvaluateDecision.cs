@@ -40,7 +40,9 @@ public sealed class EvaluateDecision(
             // Looked up once: a reload cannot change what this request evaluates or reports.
             if (!ruleSets.TryGet(id, request.RuleSetVersion, out ruleSet))
             {
-                return new RuleSetNotFound();
+                return ruleSets.IsUnavailable(id, request.RuleSetVersion)
+                    ? new RuleSetUnavailable()
+                    : new RuleSetNotFound();
             }
 
             root = ruleSet.Root;

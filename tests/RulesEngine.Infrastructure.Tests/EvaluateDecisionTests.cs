@@ -304,6 +304,8 @@ public sealed class EvaluateDecisionTests : IAsyncLifetime
     {
         public IReadOnlyList<RuleSet> RuleSets => [];
 
+        public bool IsLoaded => true;
+
         public bool TryGet(string id, int? version, [NotNullWhen(true)] out RuleSet? ruleSet)
         {
             ruleSet = new RuleSet(id, 1, null, EvaluationMode.ShortCircuit, new RuleLessNode(), contextSchema);
@@ -312,6 +314,8 @@ public sealed class EvaluateDecisionTests : IAsyncLifetime
 
         public bool TryGetDefinition(string id, int? version, out JsonElement definition) =>
             throw new NotSupportedException();
+
+        public bool IsUnavailable(string id, int? version) => false;
     }
 
     /// <summary>Returns a different version on every lookup, as a reload between two lookups would.</summary>
@@ -320,6 +324,8 @@ public sealed class EvaluateDecisionTests : IAsyncLifetime
         public int Lookups { get; private set; }
 
         public IReadOnlyList<RuleSet> RuleSets => [];
+
+        public bool IsLoaded => true;
 
         public bool TryGet(string id, int? version, [NotNullWhen(true)] out RuleSet? ruleSet)
         {
@@ -337,5 +343,7 @@ public sealed class EvaluateDecisionTests : IAsyncLifetime
 
         public bool TryGetDefinition(string id, int? version, out JsonElement definition) =>
             throw new NotSupportedException();
+
+        public bool IsUnavailable(string id, int? version) => false;
     }
 }
