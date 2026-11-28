@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { api } from '@/api/client';
 import { expectData } from '@/api/expect-data';
@@ -37,6 +37,7 @@ export function ConditionForm({
     schemaFixed,
     readOnly,
     onPending,
+    onEdited,
     onSaved,
     onCancel,
 }: {
@@ -46,12 +47,19 @@ export function ConditionForm({
     schemaFixed: boolean;
     readOnly: boolean;
     onPending: (pending: boolean) => void;
+    /** Told whether something was changed, which closing the editor would discard. */
+    onEdited: (edited: boolean) => void;
     onSaved: (id: string, version: number) => void;
     onCancel: () => void;
 }) {
     const schemas = useContextSchemas();
     const queryClient = useQueryClient();
-    const [draft, setDraft] = useState(initial);
+    const [start] = useState(initial);
+    const [draft, setDraft] = useState(start);
+    const edited = !readOnly && draft !== start;
+    useEffect(() => {
+        onEdited(edited);
+    }, [edited, onEdited]);
     // Errors appear with the first attempt to save, and then follow the typing.
     const [attempted, setAttempted] = useState(false);
     const form = useRef<HTMLFormElement>(null);

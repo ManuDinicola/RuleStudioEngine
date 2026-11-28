@@ -11,6 +11,8 @@ const en = {
         loading: 'Loading…',
     },
     common: {
+        keptOpen:
+            'This stays open, so that nothing is lost. Choose Cancel to discard what you typed.',
         close: 'Close',
         cancel: 'Cancel',
         retry: 'Try again',
@@ -99,6 +101,12 @@ const en = {
         conflictTitle: 'Someone else saved this draft',
         conflictDescription:
             'Your changes were not saved. Export your graph to keep it, then reload to continue with the saved draft. Reloading discards your changes.',
+        changedTitle: 'This rule set changed while you were editing',
+        changedDescription:
+            'Your changes were not saved: since you opened the editor, someone saved a draft, or published or retired a version. Export your graph to keep it, then reload to continue with the current state. Reloading discards your changes.',
+        archivedTitle: 'This rule set was archived',
+        archivedDescription:
+            'Someone else archived it, so your unsaved changes cannot be saved. Export your graph to keep them. Leaving this page discards them.',
         exportMine: 'Export my graph',
         reload: 'Reload',
         reloadFailed: 'The draft could not be read.',
@@ -293,7 +301,7 @@ const en = {
             'The saved draft becomes the next version, which the rules engine then uses. It is checked and every test case must pass.',
         saveFirst: 'What the canvas shows is saved first, as the draft.',
         fourEyes:
-            'Four-eyes is on: when you save, you are the last editor, so another Publisher has to publish.',
+            'Four-eyes is on: saving would make you the last editor, so you could not publish. To have your changes published, cancel, save, and ask another Publisher. To publish the draft someone else saved, cancel, then undo or discard your changes.',
         comment: 'Comment',
         commentHint: 'What changed, in 5 characters or more.',
         confirm: 'Publish',

@@ -143,13 +143,21 @@ function PaletteButton({
     const gate = item.group === 'gates';
     const name = gate ? text.gate(item.label) : item.label;
     const version = item.version === undefined ? undefined : strings.ruleSets.version(item.version);
-    return (
+    const locked = item.group === 'codeRules';
+    // The label replaces the button's content, so what its icons say is given as its description.
+    const notes = [
+        item.deprecated && strings.codeRules.deprecated,
+        locked && strings.codeRules.locked,
+    ].filter(Boolean);
+    const notesId = useId();
+    const button = (
         <button
             type="button"
             draggable
             // The accessible name holds all the text the button shows, in its order (WCAG 2.5.3).
             aria-label={text.add(version === undefined ? name : `${name} ${version}`)}
             title={item.detail}
+            aria-describedby={notes.length > 0 ? notesId : undefined}
             className={cn(
                 'flex w-full cursor-grab items-center gap-1.5 border px-2.5 py-1.5 text-left text-sm transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:cursor-grabbing',
                 className,
@@ -175,7 +183,7 @@ function PaletteButton({
                     className="size-3.5 shrink-0 text-amber-700"
                 />
             )}
-            {item.group === 'codeRules' && (
+            {locked && (
                 <LockIcon
                     role="img"
                     aria-label={strings.codeRules.locked}
@@ -183,5 +191,15 @@ function PaletteButton({
                 />
             )}
         </button>
+    );
+    return (
+        <>
+            {button}
+            {notes.length > 0 && (
+                <span id={notesId} hidden>
+                    {[...notes, item.detail].filter(Boolean).join(' ')}
+                </span>
+            )}
+        </>
     );
 }

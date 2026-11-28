@@ -48,6 +48,15 @@ internal sealed class TestApi : WebApplicationFactory<Program>
         }
     }
 
+    private readonly List<Action<IServiceCollection>> _services = [];
+
+    /// <summary>Replaces services after the service registered its own.</summary>
+    public TestApi WithServices(Action<IServiceCollection> configure)
+    {
+        _services.Add(configure);
+        return this;
+    }
+
     /// <summary>Sets a setting outside the <c>RulesEngine</c> section.</summary>
     public TestApi WithHostSetting(string key, string value)
     {
@@ -125,6 +134,10 @@ internal sealed class TestApi : WebApplicationFactory<Program>
             services.AddSingleton<IRuleRegistry>(provider =>
                 Rules.Wrap((IRuleRegistry)real.ImplementationFactory!(provider)));
             services.AddSingleton<IHostLifetime, HeldStart>();
+            foreach (var configure in _services)
+            {
+                configure(services);
+            }
         });
     }
 

@@ -44,6 +44,31 @@ public sealed class PostgresIsolationTests(PostgresServer server)
                 && entry.Message.Contains("loan.removed-rule", StringComparison.Ordinal));
     }
 
+    // Not a problem the validator reports: it throws while checking the row.
+    [Fact]
+    public async Task A_version_whose_check_throws_is_isolated_and_only_the_type_is_logged()
+    {
+        await using var database = await server.CreateDatabaseAsync();
+        await database.AddRuleSetAsync("loan");
+        await database.PublishAsync("loan", 1, Blacklisted);
+        await database.AddRuleSetAsync("other");
+        await database.PublishAsync("other", 1, Guarantor);
+        using var api = Create(database.EngineConnectionString)
+            .WithServices(services => ThrowingParameterBinder.Replace(services, "applicant.is-blacklisted"));
+
+        await WaitUntilReadyAsync(api);
+
+        Assert.Equal(1, await ServedVersionAsync(api, "other"));
+        Assert.Equal("ruleset-unavailable", ProblemType(await EvaluateAsync(api, "loan")));
+        Assert.Contains(
+            api.Logs.Entries,
+            entry => entry.Message.Contains("loan", StringComparison.Ordinal)
+                && entry.Message.Contains(typeof(OverflowException).FullName!, StringComparison.Ordinal));
+        // An entry's text includes any exception attached to it.
+        Assert.DoesNotContain(
+            api.Logs.Entries, entry => entry.Message.Contains("SECRET", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task A_broken_older_version_does_not_affect_the_active_one_or_readiness()
     {

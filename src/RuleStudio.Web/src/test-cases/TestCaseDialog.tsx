@@ -56,6 +56,8 @@ export function TestCaseDialog({
     const [typed, setTyped] = useState<string | null>(null);
     // Until something is typed, the given one: an example may arrive after the dialog opened.
     const context = typed ?? initialContext;
+    /** Whether Escape was pressed on something typed, which it does not discard. */
+    const [kept, setKept] = useState(false);
     const [attempted, setAttempted] = useState(false);
     const invalid = attempted ? contextError(context) : undefined;
     const queryClient = useQueryClient();
@@ -90,18 +92,33 @@ export function TestCaseDialog({
         },
     });
     const incomplete = name.trim() === '' || expected === '';
+    const edited =
+        context !== initialContext ||
+        name !== initialName ||
+        expected !== (typeof initialExpected === 'boolean' ? String(initialExpected) : '');
 
     return (
         <Dialog
             open
             onOpenChange={(open) => {
-                if (!open) {
+                if (!open && !save.isPending) {
                     onClose();
                 }
             }}
         >
             <DialogContent
                 className={editContext && 'max-h-[calc(100vh-2rem)] overflow-auto sm:max-w-2xl'}
+                showCloseButton={!save.isPending}
+                // Neither a click beside the dialog nor Escape may throw away what was typed.
+                onInteractOutside={(event) => {
+                    event.preventDefault();
+                }}
+                onEscapeKeyDown={(event) => {
+                    if (edited || save.isPending) {
+                        event.preventDefault();
+                        setKept(true);
+                    }
+                }}
             >
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
@@ -168,8 +185,16 @@ export function TestCaseDialog({
                     {save.error && (
                         <ContextProblemAlert title={text.saveFailed} error={save.error} />
                     )}
+                    <p role="status" className="text-sm text-muted-foreground empty:hidden">
+                        {kept && edited ? strings.common.keptOpen : ''}
+                    </p>
                     <DialogFooter>
-                        <Button type="button" variant="outline" onClick={onClose}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={save.isPending}
+                            onClick={onClose}
+                        >
                             {strings.common.cancel}
                         </Button>
                         <Button type="submit" disabled={incomplete || save.isPending}>

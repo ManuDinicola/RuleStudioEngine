@@ -68,6 +68,9 @@ export function PublishDialog({
             }
         },
     });
+    // The save would make this Publisher the last editor, whom four eyes refuses. It would also take away the right to
+    // publish what someone else saved last.
+    const blocked = fourEyes && saveFirst;
     const published = publish.data?.version;
     const busy = publish.isPending || reload.isPending;
     const saveFailed = publish.error?.message === text.saveFailed;
@@ -119,7 +122,7 @@ export function PublishDialog({
                         className="space-y-4"
                         onSubmit={(event) => {
                             event.preventDefault();
-                            if (isComment(comment) && !busy) {
+                            if (isComment(comment) && !busy && !blocked) {
                                 publish.mutate();
                             }
                         }}
@@ -127,7 +130,7 @@ export function PublishDialog({
                         {saveFirst && (
                             <div className="space-y-1 text-sm">
                                 <p>{text.saveFirst}</p>
-                                {fourEyes && <p className="text-amber-800">{text.fourEyes}</p>}
+                                {blocked && <p className="text-amber-800">{text.fourEyes}</p>}
                             </div>
                         )}
                         <CommentField
@@ -168,7 +171,10 @@ export function PublishDialog({
                                     {text.reload}
                                 </Button>
                             ) : (
-                                <Button type="submit" disabled={!isComment(comment) || busy}>
+                                <Button
+                                    type="submit"
+                                    disabled={!isComment(comment) || busy || blocked}
+                                >
                                     {publish.isPending
                                         ? text.publishing
                                         : saveFirst

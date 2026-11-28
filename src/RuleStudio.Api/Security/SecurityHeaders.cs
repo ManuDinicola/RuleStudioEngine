@@ -1,7 +1,8 @@
 namespace RuleStudio.Api.Security;
 
 /// <summary>
-/// Headers on every response, files of the SPA and errors included. Outside Development, HTTPS responses also carry
+/// Headers on every response, files of the SPA and errors included. No response of the API may be stored: it can hold
+/// test contexts, which may be personal data. Outside Development, HTTPS responses also carry
 /// HSTS, except for <c>localhost</c>. They are set as the response starts: the exception handler clears the headers
 /// set before it, so <c>UseHsts</c> would leave error responses without HSTS.
 /// </summary>
@@ -34,6 +35,11 @@ internal static class SecurityHeaders
                 headers.ContentSecurityPolicy = ContentSecurityPolicy;
                 headers.XContentTypeOptions = "nosniff";
                 headers["Referrer-Policy"] = "no-referrer";
+                if (StudioPaths.IsApi(context.Request))
+                {
+                    headers.CacheControl = "no-store";
+                }
+
                 if (useHsts
                     && context.Request.IsHttps
                     && !LocalHosts.Contains(context.Request.Host.Host, StringComparer.OrdinalIgnoreCase))

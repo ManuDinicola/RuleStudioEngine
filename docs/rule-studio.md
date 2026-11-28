@@ -100,9 +100,11 @@ nodes, Enter opens the properties, and **Output connects to** replaces drawing a
 Ctrl+M to let Tab leave the box.
 
 **Save** (Ctrl+S) stores the draft. Studio warns you before you leave a page with changes that are not saved. If
-someone else saved the draft after you opened it, your save is refused. Use **Export my graph** to keep your work, then
+someone else saved the draft after you opened it, your save is refused. The same happens when there was no saved draft
+and someone published or retired a version after you opened the editor. Use **Export my graph** to keep your work, then
 **Reload** (this removes your changes from the screen). **Discard draft** removes the draft; the editor then shows the
-active version, or an empty canvas.
+active version, or an empty canvas. If someone else archives the rule set while you have changes that are not saved,
+the editor stays open and says so; they cannot be saved, so export them.
 
 A node keeps the version of the condition it was added with. When a newer version exists, the node says so; press
 **Update** to use it.
@@ -137,9 +139,10 @@ Only a Publisher can publish. Write a comment of 5 characters or more. If the ca
 2. the graph has no errors;
 3. there is at least one test case, and every test case passes (an administrator can drop the "at least one" part with
    `RuleStudio__RequireTestCasesToPublish=false`);
-4. with **four-eyes** on, you are not the last person who saved the draft. If you save and publish your own change, it
-   is refused: another Publisher has to publish it. Four-eyes is on by default in Production and off in the compose
-   stack.
+4. with **four-eyes** on, you are not the last person who saved the draft. Another Publisher has to publish your
+   changes: **Save**, then ask them. While the canvas has changes, or there is no saved draft, **Save and publish** is
+   unavailable, because saving would make you the last editor. To publish the draft that someone else saved, undo or
+   discard your changes. Four-eyes is on by default in Production and off in the compose stack.
 
 The result is the next version number. In a test with the compose stack, the engine served a new version well within
 5 seconds. See also the [README](../README.md#rule-sets-from-postgresql) for what happens when the connection between
@@ -207,6 +210,9 @@ context of a test case.
 | What you see | What to do |
 |---|---|
 | "Someone else saved this draft" | Export your graph if you need it, reload, and make your change again |
+| "This rule set changed while you were editing" | The same: export, reload, and make your change again |
+| "This rule set was archived" | Export your graph if you need it. Your changes cannot be saved |
+| Escape does not close a dialog | You typed something in it. Save it, or choose **Cancel** to discard it |
 | Publish refused because of test cases | Read the failed cases. Fix the rule set, or the test case if its expectation is wrong |
 | Publish refused because of four-eyes | Ask another Publisher |
 | The engine does not answer | Nothing is published. Try again later; if it stays, tell the administrator |

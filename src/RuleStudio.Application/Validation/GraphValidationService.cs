@@ -70,7 +70,9 @@ public sealed partial class GraphValidationService(
         problems.AddRange(build.Problems);
         if (build.Expression is { } expression)
         {
-            problems.AddRange(await AskEngineAsync(ruleSet, graph, expression, ct).ConfigureAwait(false));
+            var found = await AskEngineAsync(ruleSet, graph, expression, ct).ConfigureAwait(false);
+            // A problem that names its node is shown on it; one that does not needs its place.
+            problems.AddRange(found.Select(problem => problem.NodeId is null ? problem : WithoutPlace(problem)));
         }
 
         var attached = map.Attached();
@@ -119,8 +121,8 @@ public sealed partial class GraphValidationService(
         foreach (var chunk in built.Chunk(LeavesPerRequest))
         {
             var found = await AskEngineAsync(ruleSet, graph, Together(chunk), ct).ConfigureAwait(false);
-            problems.AddRange(found.Select(problem =>
-                problem with { Message = MadeUpPlace().Replace(problem.Message, string.Empty) }));
+            // The place of a leaf checked on its own is in an expression made up here, so it never says anything.
+            problems.AddRange(found.Select(WithoutPlace));
         }
 
         return problems;
@@ -141,10 +143,13 @@ public sealed partial class GraphValidationService(
         return new JsonObject { ["kind"] = GateOperators.And, ["children"] = new JsonArray(leaves) };
     }
 
-    // The engine's messages start with the place in the expression. For leaves checked on their own, that expression
-    // is one made up here, so only the place inside the node is kept.
-    [GeneratedRegex(@"^expression(\.children\[\d+\])?(\.|: )?")]
-    private static partial Regex MadeUpPlace();
+    private static Problem WithoutPlace(Problem problem) =>
+        problem with { Message = PlaceOfNode().Replace(problem.Message, string.Empty) };
+
+    // The engine's messages start with the place in the expression, which means nothing on the canvas. Only the place
+    // inside the node is kept.
+    [GeneratedRegex(@"^expression(\.children\[\d+\])*(\.|: )?")]
+    private static partial Regex PlaceOfNode();
 
     private async Task<IReadOnlyList<Problem>> WarningsAsync(
         RuleSet ruleSet, CanvasGraph graph, PinnedConditions pinned, CancellationToken ct)

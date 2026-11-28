@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Diagnostics;
+using Npgsql;
 using RuleStudio.Application.Engine;
 
 namespace RuleStudio.Api;
@@ -43,7 +44,8 @@ internal sealed partial class UnexpectedErrorHandler(ILogger<UnexpectedErrorHand
     /// <summary>The only way Studio logs an unexpected exception.</summary>
     public static void Log(ILogger logger, Exception exception) => Unexpected(logger, Describe(exception));
 
-    // A message can quote request data (a test context, say), which must never be logged: types and stacks only.
+    // A message can quote request data (a test context, say), which must never be logged: types and stacks only, and
+    // for the database the error's code and the constraint's name, which come from the schema, not from the data.
     private static string Describe(Exception exception)
     {
         var text = new StringBuilder();
@@ -54,7 +56,14 @@ internal sealed partial class UnexpectedErrorHandler(ILogger<UnexpectedErrorHand
                 text.AppendLine().Append("caused by ");
             }
 
-            text.Append(current.GetType().FullName).AppendLine().Append(current.StackTrace);
+            text.Append(current.GetType().FullName);
+            if (current is PostgresException database)
+            {
+                text.Append(" SqlState ").Append(database.SqlState)
+                    .Append(", constraint ").Append(database.ConstraintName ?? "(none)");
+            }
+
+            text.AppendLine().Append(current.StackTrace);
         }
 
         return text.ToString();

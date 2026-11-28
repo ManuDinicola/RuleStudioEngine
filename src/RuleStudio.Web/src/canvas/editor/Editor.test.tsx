@@ -142,3 +142,22 @@ describe('without the right to edit', () => {
         expect(actions).not.toBeInTheDocument();
     });
 });
+
+describe('what a screen reader hears in the palette', () => {
+    it('says that a C# rule is locked, and that one is deprecated', async () => {
+        stubCanvas();
+        serve();
+        renderApp('/rule-sets/loan');
+        const palette = await screen.findByRole('complementary', { name: 'Palette' });
+        const deprecated = await within(palette).findByRole('button', {
+            name: 'Add Has guarantor',
+        });
+        expect(deprecated).toHaveAccessibleDescription(/Deprecated Logic locked/);
+        const locked = within(palette).getByRole('button', { name: 'Add Is blacklisted' });
+        expect(locked).toHaveAccessibleDescription(/Logic locked/);
+        expect(locked).not.toHaveAccessibleDescription(/Deprecated/);
+        expect(
+            within(palette).getByRole('button', { name: 'Add AND gate' }),
+        ).not.toHaveAccessibleDescription(/Logic locked|Deprecated/);
+    });
+});

@@ -99,7 +99,10 @@ public sealed class VersionService(IRuleSetStore store, IAuditWriter audit, ICur
         }
 
         var draft = await store.LockDraftAsync(id, ct).ConfigureAwait(false);
-        if (ifMatch is not null && ifMatch != (draft is null ? RuleSetService.NewETag : RuleSetService.ETag(draft)))
+        if (ifMatch is not null
+            && ifMatch != (draft is null
+                ? RuleSetService.NewETag(await store.GetVersionsAsync(id, ct).ConfigureAwait(false))
+                : RuleSetService.ETag(draft)))
         {
             return new RuleSetResult<DraftState>(null, RuleSetError.DraftConflict);
         }

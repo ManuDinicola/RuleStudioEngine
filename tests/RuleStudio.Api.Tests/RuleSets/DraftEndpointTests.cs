@@ -54,7 +54,7 @@ public sealed class DraftEndpointTests(StudioDatabaseServer server)
             Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         }
 
-        foreach (var etag in new[] { first, "\"new\"", "\"0\"", "*", "garbage" })
+        foreach (var etag in new[] { first, "\"new\"", "\"new-0-0\"", "\"0\"", "*", "garbage" })
         {
             using var response = await SendAsync(editor, HttpMethod.Put, Draft, Graph(CanvasGraph.Empty(Schema)), etag);
 
@@ -91,7 +91,7 @@ public sealed class DraftEndpointTests(StudioDatabaseServer server)
 
         var (draft, etag) = await GetDraftAsync(editor, "loan");
 
-        Assert.Equal("\"new\"", etag);
+        Assert.Equal("\"new-0-0\"", etag);
         Assert.False(draft.GetProperty("exists").GetBoolean());
         Assert.Equal(JsonValueKind.Null, draft.GetProperty("updatedAt").ValueKind);
         Assert.Equal(JsonValueKind.Null, draft.GetProperty("updatedBy").ValueKind);
@@ -110,7 +110,7 @@ public sealed class DraftEndpointTests(StudioDatabaseServer server)
 
         var (draft, etag) = await GetDraftAsync(editor, "loan");
 
-        Assert.Equal("\"new\"", etag);
+        Assert.Equal("\"new-2-1\"", etag);
         Assert.False(draft.GetProperty("exists").GetBoolean());
         Assert.Equal(1, draft.GetProperty("basedOnVersion").GetInt32());
         Assert.Equal(4, draft.GetProperty("graph").GetProperty("nodes").GetArrayLength());

@@ -12,9 +12,13 @@ import { strings } from '@/strings';
 
 const text = strings.saving;
 
-/** Someone else saved the draft first: keep the own graph as a file, then load theirs. */
+/**
+ * Someone else saved the draft first, or, when there was no stored draft, changed what it starts from: keep the own
+ * graph as a file, then load what is there now.
+ */
 export function ConflictDialog({
     open,
+    unstored,
     onClose,
     onExport,
     onReload,
@@ -22,6 +26,8 @@ export function ConflictDialog({
     error,
 }: {
     open: boolean;
+    /** Whether the refused save was of a draft that was not stored. */
+    unstored: boolean;
     onClose: () => void;
     onExport: () => void;
     onReload: () => void;
@@ -39,8 +45,10 @@ export function ConflictDialog({
         >
             <DialogContent showCloseButton={false}>
                 <DialogHeader>
-                    <DialogTitle>{text.conflictTitle}</DialogTitle>
-                    <DialogDescription>{text.conflictDescription}</DialogDescription>
+                    <DialogTitle>{unstored ? text.changedTitle : text.conflictTitle}</DialogTitle>
+                    <DialogDescription>
+                        {unstored ? text.changedDescription : text.conflictDescription}
+                    </DialogDescription>
                 </DialogHeader>
                 {error && <ProblemAlert title={text.reloadFailed} error={error} />}
                 <DialogFooter>
