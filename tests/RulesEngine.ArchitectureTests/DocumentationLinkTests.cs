@@ -7,6 +7,7 @@ public sealed partial class DocumentationLinkTests
     [Theory]
     [InlineData("README.md")]
     [InlineData("docs/rule-studio.md")]
+    [InlineData("docs/demo/README.md")]
     [InlineData("docs/SPEC.md")]
     [InlineData("tests/RuleStudio.Web.E2E/README.md")]
     [InlineData("tests/scenarios/README.md")]
