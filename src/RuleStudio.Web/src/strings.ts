@@ -89,6 +89,77 @@ const en = {
             noMatch: 'Nothing matches the search.',
         },
     },
+    saving: {
+        save: 'Save',
+        saveKeys: 'Save (Ctrl+S)',
+        saving: 'Saving…',
+        saved: 'Draft saved.',
+        failed: 'The draft could not be saved.',
+        conflictTitle: 'Someone else saved this draft',
+        conflictDescription:
+            'Your changes were not saved. Export your graph to keep it, then reload to continue with the saved draft. Reloading discards your changes.',
+        exportMine: 'Export my graph',
+        reload: 'Reload',
+        reloadFailed: 'The draft could not be read.',
+        discard: 'Discard draft',
+        discardTitle: 'Discard the draft?',
+        discardDescription:
+            'The saved draft and your unsaved changes are removed. The editor then shows the active version, or an empty canvas. This cannot be undone.',
+        discardFailed: 'The draft could not be discarded.',
+        leaveTitle: 'Leave without saving?',
+        leaveDescription: 'Your unsaved changes are lost.',
+        leave: 'Leave without saving',
+    },
+    tabs: {
+        label: 'Rule set details',
+        problems: (count: number | undefined) =>
+            count === undefined ? 'Problems' : `Problems (${String(count)})`,
+        json: 'JSON',
+    },
+    problems: {
+        checking: 'Checking…',
+        none: 'No problems.',
+        failed: 'The graph could not be checked.',
+        error: 'Error',
+        warning: 'Warning',
+    },
+    json: {
+        region: 'Graph JSON',
+        export: 'Export',
+        import: 'Import',
+        importTitle: 'Import a graph',
+        importDescription:
+            'Paste an exported graph or a SPEC 1 rule-set definition. It replaces the canvas; Undo brings it back.',
+        importField: 'JSON to import',
+        replace: 'Replace graph',
+        importFailed: 'The text could not be imported.',
+        errors: {
+            notJson: 'The text is not valid JSON.',
+            format: 'This is neither a graph (nodes and edges) nor a definition (expression).',
+            object: (where: string) => `${where} must be a JSON object.`,
+            list: (where: string) => `${where} must be a list.`,
+            text: (where: string) => `${where} must be a non-empty text.`,
+            whole: (where: string) => `${where} must be a whole number.`,
+            oneOf: (where: string, values: string) => `${where} must be one of: ${values}.`,
+            position: (where: string) => `${where} needs the numbers x and y.`,
+            idTooLong: (where: string, limit: number) =>
+                `${where} has more than ${String(limit)} characters.`,
+            tooMany: (where: string, limit: number) =>
+                `${where} has more than ${String(limit)} entries.`,
+            unknown: (where: string) => `${where} is not a known member.`,
+            duplicate: (id: string) => `The id “${id}” is used twice.`,
+            sameOrder: (where: string) => `${where}: two children have the same order.`,
+            missingNode: (where: string, id: string) => `${where}: no node has the id “${id}”.`,
+            decision: 'A graph needs exactly one decision node, with the id “decision”.',
+            schemaVersion: 'Only graphs of schema version 1 can be imported.',
+            otherSchema: (found: string, expected: string) =>
+                `It is for the context schema “${found}”, and this rule set uses “${expected}”.`,
+            noCondition: (id: string, version: number) =>
+                `The condition “${id}” version ${String(version)} is not in the library. Create it there first.`,
+            otherCondition: (id: string, version: number) =>
+                `The condition “${id}” version ${String(version)} differs from the library.`,
+        },
+    },
     properties: {
         title: 'Properties',
         nothing: 'Select one node, or press Enter on it, to see its properties.',
@@ -158,6 +229,7 @@ const en = {
     canvas: {
         label: 'Rule diagram',
         decision: 'Decision',
+        hasErrors: (messages: string) => `Has errors: ${messages}`,
         conditionBadge: 'IF',
         codeRuleBadge: 'C#',
         rank: (rank: number) => `Runs as input ${rank}`,

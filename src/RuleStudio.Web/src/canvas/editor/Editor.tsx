@@ -13,23 +13,27 @@ import { useStore } from 'zustand';
 import type { CanvasEdge, CanvasNode } from '@/canvas/flow';
 import { toFormula } from '@/canvas/formula';
 import { GraphView } from '@/canvas/GraphView';
-import { autoLayout } from '@/canvas/layout';
+import { autoLayout, nodeSize } from '@/canvas/layout';
 import type { Graph, GraphNode } from '@/canvas/types';
 import { useCatalog, useCodeRules, useConditionList } from '@/catalog/queries';
-import { Formula } from '@/components/Formula';
 import { ProblemAlert } from '@/components/ProblemAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { strings } from '@/strings';
+import { BottomPanel } from './BottomPanel';
 import { decorate, invalidTargets, type Connecting, type Sizes } from './decorate';
+import { LeaveGuard } from './LeaveGuard';
 import { nodeNames } from './node-names';
 import { Palette } from './Palette';
 import { dragType, paletteItems, type PaletteItem } from './palette-items';
 import { centredAt, freePosition } from './placement';
 import { PropertiesPanel } from './properties/PropertiesPanel';
 import { canConnect } from './rules';
+import { SaveActions } from './SaveActions';
 import { useShortcuts } from './shortcuts';
 import { createEditorStore, type EditorStore } from './store';
+import { useDraftSaving } from './useDraftSaving';
+import { useValidation } from './useValidation';
 
 const text = strings.editor;
 
@@ -41,15 +45,21 @@ const minimapColors: Record<string, string> = {
 };
 
 interface Props {
+    ruleSetId: string;
     /** The graph the editor starts with, positioned. Later values are ignored: the editor keeps its own. */
     initialGraph: Graph;
+    /** The entity tag of the draft that `initialGraph` is. Later values are ignored too. */
+    initialEtag: string;
+    /** Whether the host has a stored draft. */
+    draftExists: boolean;
     title: string;
     /** What the toolbar says about the draft. */
     status: ReactNode;
 }
 
 /**
- * The canvas editor: palette, diagram, properties and toolbar around one editor store. Nothing is saved from here yet.
+ * The canvas editor: palette, diagram, properties, tabs and toolbar around one editor store, which it saves as the
+ * draft.
  */
 export function Editor(props: Props) {
     const [store] = useState(() => createEditorStore(props.initialGraph));
@@ -75,7 +85,14 @@ function selected(ids: string[], changes: readonly (NodeChange | EdgeChange)[]):
     return [...next];
 }
 
-function Workspace({ title, status, store }: Props & { store: EditorStore }) {
+function Workspace({
+    ruleSetId,
+    initialEtag,
+    draftExists,
+    title,
+    status,
+    store,
+}: Props & { store: EditorStore }) {
     const graph = useStore(store, (state) => state.graph);
     const selection = useStore(store, (state) => state.selection);
     const dirty = useStore(store, (state) => state.dirty);
@@ -106,7 +123,36 @@ function Workspace({ title, status, store }: Props & { store: EditorStore }) {
     const [announcement, setAnnouncement] = useState('');
     const greyed = connecting ? invalidTargets(graph, connecting) : new Set<string>();
 
-    useShortcuts(store);
+    const validation = useValidation(ruleSetId, graph);
+    const errors = new Map<string, string[]>();
+    for (const problem of validation.problems ?? []) {
+        if (problem.severity === 'error' && problem.nodeId !== null) {
+            errors.set(problem.nodeId, [...(errors.get(problem.nodeId) ?? []), problem.message]);
+        }
+    }
+
+    const saving = useDraftSaving(ruleSetId, store, initialEtag, fit);
+    useShortcuts(store, saving.saveNow);
+
+    /** Shows the whole graph, once it is drawn. */
+    function fit() {
+        requestAnimationFrame(() => {
+            void flow.fitView({ padding: 0.1, maxZoom: 1, duration: 200 });
+        });
+    }
+
+    /** Selects the node and moves it to the middle of the view. */
+    function show(nodeId: string) {
+        const node = store.getState().graph.nodes.find((known) => known.id === nodeId);
+        if (node) {
+            const { width, height } = nodeSize(node);
+            store.getState().select([nodeId]);
+            void flow.setCenter(node.position.x + width / 2, node.position.y + height / 2, {
+                zoom: flow.getZoom(),
+                duration: 200,
+            });
+        }
+    }
 
     function add(item: PaletteItem, position: GraphNode['position']) {
         const state = store.getState();
@@ -177,10 +223,7 @@ function Workspace({ title, status, store }: Props & { store: EditorStore }) {
         store
             .getState()
             .moveNodes(Object.fromEntries(arranged.nodes.map((node) => [node.id, node.position])));
-        // After the new positions are drawn.
-        requestAnimationFrame(() => {
-            void flow.fitView({ padding: 0.1, maxZoom: 1, duration: 200 });
-        });
+        fit();
     }
 
     return (
@@ -194,7 +237,7 @@ function Workspace({ title, status, store }: Props & { store: EditorStore }) {
                         </Badge>
                     )}
                 </div>
-                <div role="toolbar" aria-label={text.toolbar} className="flex gap-2">
+                <div role="toolbar" aria-label={text.toolbar} className="flex flex-wrap gap-2">
                     <Button
                         variant="outline"
                         size="sm"
@@ -223,13 +266,23 @@ function Workspace({ title, status, store }: Props & { store: EditorStore }) {
                         <LayoutDashboardIcon aria-hidden="true" />
                         {text.autoLayout}
                     </Button>
+                    <SaveActions
+                        ruleSetId={ruleSetId}
+                        store={store}
+                        saving={saving}
+                        dirty={dirty}
+                        draftExists={draftExists}
+                    />
                 </div>
             </div>
+            {saving.saveError && (
+                <ProblemAlert title={strings.saving.failed} error={saving.saveError} />
+            )}
             {catalogError && (
                 <ProblemAlert title={strings.ruleSet.catalogFailed} error={catalogError} />
             )}
             <div className="overflow-hidden rounded-lg border bg-background shadow-xs">
-                <div className="flex flex-col md:h-[calc(100vh-20rem)] md:min-h-[28rem] md:flex-row">
+                <div className="flex flex-col md:h-[calc(100vh-23rem)] md:min-h-[28rem] md:flex-row">
                     <Palette items={items} onAdd={addInView} />
                     <div
                         ref={canvas}
@@ -271,7 +324,9 @@ function Workspace({ title, status, store }: Props & { store: EditorStore }) {
                             catalog={catalog}
                             title={title}
                             className="[--xy-edge-stroke-selected:#2563eb] [&_.react-flow\_\_handle]:!size-3 [&_.react-flow\_\_handle.valid]:!bg-green-600 [&_.react-flow\_\_node:focus-visible]:!outline-2 [&_.react-flow\_\_node:focus-visible]:!outline-offset-4 [&_.react-flow\_\_node:focus-visible]:!outline-blue-600 [&_.react-flow\_\_node:focus-visible]:!outline-solid"
-                            decorate={(drawn) => decorate(drawn, selection, sizes, greyed, names)}
+                            decorate={(drawn) =>
+                                decorate(drawn, selection, sizes, greyed, names, errors)
+                            }
                             onNodesChange={onNodesChange}
                             onEdgesChange={onEdgesChange}
                             // The shortcuts delete, so that nodes and their lines are one step to undo.
@@ -313,11 +368,26 @@ function Workspace({ title, status, store }: Props & { store: EditorStore }) {
                         store={store}
                     />
                 </div>
-                <Formula text={toFormula(graph, catalog)} />
+                <BottomPanel
+                    ruleSetId={ruleSetId}
+                    graph={graph}
+                    formula={toFormula(graph, catalog)}
+                    validation={validation}
+                    names={names}
+                    onShow={show}
+                    onImport={(imported) => {
+                        store.getState().replace(imported);
+                        fit();
+                    }}
+                />
             </div>
             <p role="status" className="sr-only">
                 {announcement}
             </p>
+            <p role="status" className="sr-only">
+                {saving.saved && !dirty ? strings.saving.saved : ''}
+            </p>
+            <LeaveGuard store={store} dirty={dirty} />
         </div>
     );
 }

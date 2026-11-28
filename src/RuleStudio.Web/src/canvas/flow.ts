@@ -10,6 +10,8 @@ export interface CanvasNodeData extends Record<string, unknown> {
     codeRule?: CodeRule;
     condition?: ConditionInfo;
     result?: Overlay[string];
+    /** The messages of the node's problems of severity error, which an editor adds. */
+    errors?: string[];
 }
 
 export type CanvasNode = Node<CanvasNodeData>;

@@ -12,6 +12,7 @@ export function CodeRuleNode({ data, selected }: NodeProps<CanvasNode>) {
         <NodeFrame
             selected={selected}
             result={result}
+            errors={data.errors}
             className="rounded-lg border-l-4 border-violet-300 border-l-violet-600 bg-violet-50"
         >
             <RuleCard

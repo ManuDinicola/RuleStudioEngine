@@ -11,6 +11,7 @@ export function DecisionNode({ data, selected }: NodeProps<CanvasNode>) {
             output={false}
             selected={selected}
             result={data.result}
+            errors={data.errors}
             className="flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-emerald-800 bg-emerald-700 px-3 text-white"
         >
             <span className="text-[11px] font-medium tracking-widest uppercase">

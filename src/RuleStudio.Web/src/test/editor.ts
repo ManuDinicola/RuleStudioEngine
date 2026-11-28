@@ -10,12 +10,41 @@ const otherSchema = {
     contextSchema: 'order',
 };
 
-/** The API of the editor of the rule set `loan`, whose draft is `draft`. */
-export function serveEditor(user = editor, archived = false, draft: Graph = graph([])) {
+type Handle = (request: Request, path: string) => Response | undefined;
+
+/** The host's answer with a draft and its entity tag. */
+export function draftAnswer(draft: Graph, etag: string): Response {
+    const response = json(200, {
+        graph: draft,
+        basedOnVersion: null,
+        updatedAt: null,
+        updatedBy: null,
+        exists: etag !== '"new"',
+    });
+    response.headers.set('ETag', etag);
+    return response;
+}
+
+/**
+ * The API of the editor of the rule set `loan`, whose draft is `draft` under the entity tag `"1"`. `own` answers
+ * instead when it returns something.
+ */
+export function serveEditor(
+    user = editor,
+    archived = false,
+    draft: Graph = graph([]),
+    own?: Handle,
+) {
     return serveStudio({
         user,
-        handle: (_, path) => {
+        handle: (request, path) => {
+            const answer = own?.(request, path);
+            if (answer) {
+                return answer;
+            }
             switch (path) {
+                case '/api/v1/rule-sets/loan/draft/validate':
+                    return json(200, { problems: [] });
                 case '/api/v1/catalog/code-rules':
                     return json(200, [...codeRules, otherSchema]);
                 case '/api/v1/conditions':
@@ -28,13 +57,7 @@ export function serveEditor(user = editor, archived = false, draft: Graph = grap
                         versions: [],
                     });
                 case '/api/v1/rule-sets/loan/draft':
-                    return json(200, {
-                        graph: draft,
-                        basedOnVersion: null,
-                        updatedAt: null,
-                        updatedBy: null,
-                        exists: true,
-                    });
+                    return draftAnswer(draft, '"1"');
                 default:
                     return undefined;
             }
