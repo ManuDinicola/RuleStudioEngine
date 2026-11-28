@@ -23,6 +23,7 @@ COPY --from=build /publish ./
 
 # The rule sets are baked in; mount a folder over /app/rulesets to replace them.
 # TLS ends at the API gateway. This port must not be reachable except through it.
+# ASPNETCORE_ENVIRONMENT=Development accepts unproven callers (DevAuth): local use only.
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 

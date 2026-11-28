@@ -9,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRules(typeof(MinimumAgeRule).Assembly);
 builder.Services.AddRuleSets(builder.Configuration);
+builder.Services.AddEngineAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<UnexpectedErrorHandler>();
 builder.Services.AddSingleton<EvaluationMetrics>();
@@ -36,7 +37,9 @@ Telemetry.WarnAboutIgnoredEndpoints(
 
 app.UseExceptionHandler();
 
-// One group, so that authentication can be added to every endpoint with RequireAuthorization().
+// No request is authenticated on its way in: callers are anonymous unless an endpoint checks them (StudioAccess).
+app.LeaveAuthenticationToEndpoints();
+
 var api = app.MapGroup("/api/v1");
 api.MapEvaluations();
 api.MapContextSchemas();

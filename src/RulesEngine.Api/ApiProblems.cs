@@ -13,6 +13,12 @@ internal static class ApiProblems
             "The request is invalid.",
             ("errors", ErrorLimit.Apply(errors)));
 
+    public static IResult Unauthorized() =>
+        Create(StatusCodes.Status401Unauthorized, "unauthorized", "Authentication is required.");
+
+    public static IResult Forbidden() =>
+        Create(StatusCodes.Status403Forbidden, "forbidden", "The caller does not have the required role.");
+
     public static IResult InlineDisabled() =>
         Create(StatusCodes.Status400BadRequest, "inline-disabled", "Inline expressions are disabled.");
 

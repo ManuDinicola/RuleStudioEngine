@@ -11,8 +11,13 @@ You need the .NET 10 SDK (`global.json` selects it).
 ```sh
 dotnet build
 dotnet test
-dotnet run --project src/RulesEngine.Api --no-launch-profile -- --urls http://localhost:8080
+dotnet run --project src/RulesEngine.Api --no-launch-profile -- --environment Development --urls http://localhost:8080
 ```
+
+`--environment Development` turns on the [development sign-in](#authentication). Without it the service runs as
+Production.
+
+An evaluation against a loaded rule set needs no sign-in:
 
 ```sh
 curl -s http://localhost:8080/api/v1/evaluations -H "Content-Type: application/json" -d '{
@@ -20,6 +25,17 @@ curl -s http://localhost:8080/api/v1/evaluations -H "Content-Type: application/j
   "context": { "applicant": { "age": 34, "countryCode": "FR", "isBlacklisted": false },
                "amount": 25000, "hasGuarantor": true },
   "options": { "includeTrace": true }
+}'
+```
+
+An inline expression needs the `RulesEngine.Studio` role. In Development, the caller states it in a header:
+
+```sh
+curl -s http://localhost:8080/api/v1/evaluations -H "Content-Type: application/json" \
+  -H "Authorization: DevAuth RulesEngine.Studio" -d '{
+  "contextSchema": "loan-application",
+  "expression": { "kind": "rule", "rule": "loan.has-guarantor" },
+  "context": { "applicant": { "age": 34, "countryCode": "FR" }, "amount": 25000, "hasGuarantor": true }
 }'
 ```
 
@@ -184,7 +200,8 @@ inside the file count. Only `*.json` files are read, and names starting with a d
   The trace returns it as `nodeId`, and so do the errors about that node and the `rule-failed` problem. Without an
   `id` there is no `nodeId` member.
 - Unknown fields are errors. `evaluationMode` is `ShortCircuit` (default) or `Full`.
-- Check a definition without deploying it: `POST /api/v1/rulesets/validate`.
+- Check a definition without deploying it: `POST /api/v1/rulesets/validate`, which needs the
+  [`RulesEngine.Studio` role](#authentication).
 
 ### Conditions
 
@@ -235,6 +252,43 @@ Evaluations in progress finish on the version they started with.
 - Replace several files at once where you can, for example by swapping the folder. Files copied one by one more than
   half a second apart can count a failure, or briefly mix old and new rule sets.
 
+## Authentication
+
+Two operations need the app role `RulesEngine.Studio`: an evaluation with an inline `expression`, and
+`POST /api/v1/rulesets/validate`. Everything else is anonymous: evaluations by `ruleSetId`, the other `GET`
+endpoints, health and the OpenAPI document.
+
+Without a valid sign-in the answer is `401` `unauthorized`; signed in without the role, `403` `forbidden`. Both are
+checked before the request is validated. For an inline evaluation the body must first be read, so a body that is too
+large, not `application/json` or not a JSON object gets that error instead. Role names are case-sensitive.
+
+Callers are authenticated only for those two operations. The others ignore the `Authorization` header, so a bad
+token or an unreachable tenant does not affect them. If a caller cannot be checked, the answer is `401`.
+
+**Microsoft Entra ID** is on when `AzureAd:ClientId` is set. The caller sends `Authorization: Bearer <token>`, an
+application (client-credentials) token with the role in its `roles` claim. A delegated token, one with a scope claim
+(`scp`), is `403` even when the user has the role.
+
+| Setting | Environment variable | Value |
+|---|---|---|
+| `AzureAd:Instance` | `AzureAd__Instance` | `https://login.microsoftonline.com/` |
+| `AzureAd:TenantId` | `AzureAd__TenantId` | The tenant's GUID or a verified domain; `common`, `organizations` and `consumers` stop startup |
+| `AzureAd:ClientId` | `AzureAd__ClientId` | The client id of the engine's app registration |
+
+In that app registration, define the app role `RulesEngine.Studio` with applications as its allowed member type, and
+set the access token version to 2. Grant the role to the identity of each calling application, which then requests a
+client-credentials token for the scope `<engine client id>/.default` (or `<engine App ID URI>/.default`). These
+steps have not been tried against a tenant: the tests use locally signed tokens. A `ClientId` without the other
+settings stops startup.
+
+**Development sign-in (`DevAuth`)** is for local use only. The header `Authorization: DevAuth <role>[,<role>]`
+makes the caller whoever it says, with no proof. It is registered only when **both** the environment is Development
+(`ASPNETCORE_ENVIRONMENT=Development`) and `RulesEngine:Authentication:DevAuth` is `true`, which
+`appsettings.Development.json` sets. **Never run a reachable deployment as Development.** Entra ID and `DevAuth` can
+be on together; the header's first word picks one.
+
+With neither, no caller can use the two protected operations.
+
 ## Settings
 
 Section `RulesEngine` of `appsettings.json`, or environment variables such as `RulesEngine__MaxDepth`. Invalid
@@ -247,6 +301,7 @@ settings stop startup. They are read once.
 | `MaxDepth` | `10` | Deepest expression (1 to 100) |
 | `MaxNodes` | `200` | Most nodes in one expression; also applies to rule-set files |
 | `MaxRequestBodyBytes` | `262144` | Largest request body |
+| `Authentication:DevAuth` | `false` (`true` in `appsettings.Development.json`) | Whether the [development sign-in](#authentication) is registered; ignored outside Development |
 
 ## API
 
@@ -268,6 +323,8 @@ Errors are Problem Details; switch on `type`. No response ever holds a partial d
 |---|---|
 | `request-invalid` | 400 (other 4xx statuses when the web server rejects the request, such as 408) |
 | `inline-disabled`, `context-invalid` | 400 |
+| `unauthorized` | 401 |
+| `forbidden` | 403 |
 | `ruleset-not-found` | 404 |
 | `payload-too-large` | 413 |
 | `unsupported-media-type` | 415 |
@@ -331,6 +388,14 @@ docker build -t rules-engine .
 docker run --rm -p 8080:8080 rules-engine
 ```
 
+The image runs as Production: inline expressions and validation need an Entra ID token (see
+[Authentication](#authentication)). For local use only, such as docker compose, run it as Development to accept the
+`DevAuth` header, and publish the port to this machine only:
+
+```sh
+docker run --rm -p 127.0.0.1:8080:8080 -e ASPNETCORE_ENVIRONMENT=Development rules-engine
+```
+
 To replace the rule sets baked into the image, mount a folder: `-v /path/to/rulesets:/app/rulesets:ro`. If the
 mounted rule sets are invalid, the container exits with a non-zero code and logs each problem. The code is 139 when
 the service is the container's first process, and 134 with `docker run --init`; neither means a memory fault here.
@@ -345,8 +410,9 @@ Run it on a clean copy of the repository, so that Windows and Linux build output
 
 - The image is the chiseled ASP.NET runtime and runs as its non-root user. It has no shell, so there is no
   `HEALTHCHECK`: point the orchestrator's HTTP probes at `/health/live` and `/health/ready` on port 8080.
-- **The service speaks plain HTTP and does not authenticate callers.** TLS and access control belong to the API
-  gateway. Port 8080 must not be reachable except through the gateway.
+- **The service speaks plain HTTP, and authenticates only the [two protected operations](#authentication).** TLS,
+  and access control for everything else, belong to the API gateway. Port 8080 must not be reachable except through
+  the gateway.
 
 ## Performance
 
