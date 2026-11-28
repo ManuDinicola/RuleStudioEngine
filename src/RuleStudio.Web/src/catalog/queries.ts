@@ -11,6 +11,20 @@ export function useCodeRules() {
     });
 }
 
+/** The conditions of a context schema that are not archived. */
+export function useConditionList(contextSchema: string) {
+    return useQuery({
+        queryKey: ['condition-list', contextSchema],
+        queryFn: async ({ signal }) =>
+            expectData(
+                await api.GET('/api/v1/conditions', {
+                    params: { query: { contextSchema } },
+                    signal,
+                }),
+            ),
+    });
+}
+
 /**
  * What is known about the rules of a graph: the code rules of the engine and every version of the conditions the graph
  * uses. `error` is the first read that failed; the rest of the catalog is still there.

@@ -17,6 +17,11 @@ type Props = Omit<
     title: string;
     readOnly?: boolean;
     overlay?: Overlay;
+    /** Adds to the drawn nodes and edges, such as an editor's selection. */
+    decorate?: (flow: { nodes: CanvasNode[]; edges: CanvasEdge[] }) => {
+        nodes: CanvasNode[];
+        edges: CanvasEdge[];
+    };
 };
 
 /**
@@ -29,14 +34,16 @@ export function GraphView({
     title,
     readOnly = false,
     overlay,
+    decorate,
     className,
     children,
     ...flow
 }: Props) {
-    const { nodes, edges } = useMemo(
+    const drawn = useMemo(
         () => toFlow(graph, catalog, title, overlay),
         [graph, catalog, title, overlay],
     );
+    const { nodes, edges } = decorate ? decorate(drawn) : drawn;
     return (
         <ReactFlow<CanvasNode, CanvasEdge>
             aria-label={strings.canvas.label}
