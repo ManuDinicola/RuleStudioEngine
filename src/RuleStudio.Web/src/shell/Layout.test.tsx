@@ -39,7 +39,7 @@ describe('the shell', () => {
     it.each([
         ['/rule-sets/a.b', strings.pages.ruleSet('a.b')],
         ['/rule-sets/a.b/history', strings.pages.history],
-        ['/rule-sets/a.b/versions/3', strings.pages.version],
+        ['/rule-sets/a.b/versions/3', strings.pages.ruleSetVersion('a.b', '3')],
         ['/conditions', strings.nav.conditions],
         ['/code-rules', strings.nav.codeRules],
         ['/audit', strings.nav.audit],

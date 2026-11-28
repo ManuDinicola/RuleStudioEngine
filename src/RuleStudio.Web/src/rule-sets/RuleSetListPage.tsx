@@ -8,6 +8,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { useMe } from '@/shell/me';
 import { strings } from '@/strings';
 import { filterRuleSets } from './filter';
+import { ImportRuleSetDialog } from './ImportRuleSetDialog';
 import { NewRuleSetDialog } from './NewRuleSetDialog';
 import { useContextSchemas, useRuleSets, type RuleSetListItem } from './queries';
 import { RuleSetTable } from './RuleSetTable';
@@ -15,12 +16,17 @@ import { RuleSetTable } from './RuleSetTable';
 const text = strings.ruleSets;
 
 export function RuleSetListPage() {
-    const { canEdit } = useMe();
+    const { canEdit, canPublish } = useMe();
     const ruleSets = useRuleSets();
     return (
         <div className="space-y-6">
             <PageHeader title={text.title} subtitle={text.subtitle}>
-                {canEdit && <NewRuleSetDialog />}
+                {canEdit && (
+                    <>
+                        <ImportRuleSetDialog />
+                        <NewRuleSetDialog />
+                    </>
+                )}
             </PageHeader>
             {ruleSets.error && (
                 <ProblemAlert
@@ -30,7 +36,7 @@ export function RuleSetListPage() {
                 />
             )}
             {ruleSets.data ? (
-                <RuleSetList ruleSets={ruleSets.data} canEdit={canEdit} />
+                <RuleSetList ruleSets={ruleSets.data} canEdit={canEdit} canPublish={canPublish} />
             ) : (
                 ruleSets.isPending && (
                     <p role="status" className="text-sm text-muted-foreground">
@@ -42,7 +48,15 @@ export function RuleSetListPage() {
     );
 }
 
-function RuleSetList({ ruleSets, canEdit }: { ruleSets: RuleSetListItem[]; canEdit: boolean }) {
+function RuleSetList({
+    ruleSets,
+    canEdit,
+    canPublish,
+}: {
+    ruleSets: RuleSetListItem[];
+    canEdit: boolean;
+    canPublish: boolean;
+}) {
     const [search, setSearch] = useState('');
     const [schema, setSchema] = useState('');
     // Only for the names: without the engine the ids are shown.
@@ -98,7 +112,12 @@ function RuleSetList({ ruleSets, canEdit }: { ruleSets: RuleSetListItem[]; canEd
                 </p>
             </div>
             {shown.length > 0 ? (
-                <RuleSetTable ruleSets={shown} schemaName={schemaName} canEdit={canEdit} />
+                <RuleSetTable
+                    ruleSets={shown}
+                    schemaName={schemaName}
+                    canEdit={canEdit}
+                    canPublish={canPublish}
+                />
             ) : (
                 <Empty message={text.noMatch}>
                     <Button

@@ -9,6 +9,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { strings } from '@/strings';
+import { ArchiveRuleSetButton } from './ArchiveRuleSetButton';
 import { DeleteRuleSetButton } from './DeleteRuleSetButton';
 import type { RuleSetListItem } from './queries';
 
@@ -18,10 +19,12 @@ export function RuleSetTable({
     ruleSets,
     schemaName,
     canEdit,
+    canPublish,
 }: {
     ruleSets: RuleSetListItem[];
     schemaName: (id: string) => string;
     canEdit: boolean;
+    canPublish: boolean;
 }) {
     return (
         <div className="overflow-hidden rounded-lg border bg-background shadow-xs">
@@ -33,7 +36,7 @@ export function RuleSetTable({
                         <TableHead className="px-4">{text.columns.activeVersion}</TableHead>
                         <TableHead className="px-4">{text.columns.draft}</TableHead>
                         <TableHead className="px-4">{text.columns.lastPublished}</TableHead>
-                        {canEdit && (
+                        {(canEdit || canPublish) && (
                             <TableHead className="w-0 px-4">
                                 <span className="sr-only">{text.columns.actions}</span>
                             </TableHead>
@@ -82,10 +85,15 @@ export function RuleSetTable({
                                     />
                                 )}
                             </TableCell>
-                            {canEdit && (
+                            {(canEdit || canPublish) && (
                                 <TableCell className="px-4 py-3 text-right">
-                                    {ruleSet.lastPublishedAt === null && !ruleSet.archived && (
-                                        <DeleteRuleSetButton ruleSet={ruleSet} />
+                                    {canEdit &&
+                                        ruleSet.lastPublishedAt === null &&
+                                        !ruleSet.archived && (
+                                            <DeleteRuleSetButton ruleSet={ruleSet} />
+                                        )}
+                                    {canPublish && !ruleSet.archived && (
+                                        <ArchiveRuleSetButton ruleSet={ruleSet} />
                                     )}
                                 </TableCell>
                             )}
