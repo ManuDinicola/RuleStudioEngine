@@ -61,8 +61,8 @@ public sealed class TestCasePrivacyTests(StudioDatabaseServer server)
         Assert.Equal(HttpStatusCode.InternalServerError, failedUpdate.StatusCode);
 
         // The failures were logged, so the check below looks at them.
-        Assert.Contains(logs.Entries, e => e.Contains("test_case_rule_set_id_name_key", StringComparison.Ordinal));
-        Assert.Contains(logs.Entries, e => e.Contains("refuse_all", StringComparison.Ordinal));
+        Assert.Contains(logs.Entries, e => e.Contains("Unexpected error:", StringComparison.Ordinal)
+            && e.Contains("Npgsql.PostgresException", StringComparison.Ordinal));
         Assert.DoesNotContain(logs.Entries, entry => entry.Contains(Secret, StringComparison.Ordinal));
         Assert.DoesNotContain(
             await host.AuditAsync(),

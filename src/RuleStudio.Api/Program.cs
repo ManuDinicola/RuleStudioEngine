@@ -67,9 +67,21 @@ builder.Services.AddExceptionHandler<UnexpectedErrorHandler>();
 // Parameters that cannot be bound throw, so that UnexpectedErrorHandler answers them as request-invalid.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.AddStudioOpenApi();
+builder.Services.AddTelemetry(builder.Configuration);
+
+// Structured logs. Scopes carry the trace and span ids that link a log line to its trace.
+builder.Logging.AddJsonConsole(options =>
+{
+    options.IncludeScopes = true;
+    options.UseUtcTimestamp = true;
+    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+});
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
 var app = builder.Build();
+
+Telemetry.WarnAboutIgnoredEndpoints(
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("RuleStudio.Api.Telemetry"), app.Configuration);
 
 // First: everything after it sees the scheme the caller used, not the proxy's.
 app.UseTrustedProxies();
