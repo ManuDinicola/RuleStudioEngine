@@ -53,6 +53,11 @@ the pictures of the [user guide](../../docs/rule-studio.md) to `docs/images/rule
 It uses fixed ids, so it needs a new database: it fails a second time on the same stack. `npm run e2e` does not run
 it.
 
+## Demo video
+
+`npm run demo` records the walkthrough of the demo video (`demo/`, `demo.config.ts`). The voice and the assembly of the
+video are separate steps: see [docs/demo/README.md](../../docs/demo/README.md).
+
 ## Helpers
 
 - `helpers/fixtures.ts`: `test` with `guard`, `api`, `unique`, `openAs(user, role, baseURL?)`; `signIn`, `roles`.

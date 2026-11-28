@@ -8,7 +8,8 @@ Two services:
   PostgreSQL. Specification: [docs/SPEC.md](docs/SPEC.md).
 - **Rule Studio**, a web app with an API to build, test and publish those rule sets into PostgreSQL. The engine does
   every evaluation. Specification: [docs/SPEC-2.md](docs/SPEC-2.md). User guide:
-  [docs/rule-studio.md](docs/rule-studio.md).
+  [docs/rule-studio.md](docs/rule-studio.md). A narrated
+  [demo video](docs/demo/README.md) shows it in use.
 
 ## Rule Studio with docker compose
 

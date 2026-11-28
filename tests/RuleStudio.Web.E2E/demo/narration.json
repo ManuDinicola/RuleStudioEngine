@@ -1,0 +1,102 @@
+[
+  {
+    "id": "intro",
+    "caption": "Rule Studio: build decision rules visually. All data is fictitious.",
+    "speech": "This is Rule Studio. Here you build decision rules visually, for a rules engine written in C sharp. All the data in this demo is made up."
+  },
+  {
+    "id": "create",
+    "caption": "1. Create the rule set \"Loan eligibility\"",
+    "speech": "We start on the list of rule sets, and create a new one, called loan eligibility. It uses the loan application schema, which says what data the rules can read."
+  },
+  {
+    "id": "condition",
+    "caption": "2. Create the condition \"Applicant is an adult\": no code needed",
+    "speech": "Next, a reusable condition, built without code: applicant is an adult. We pick the applicant's age. It's a number, so only number operators are offered. Age, greater than or equal to eighteen."
+  },
+  {
+    "id": "drag",
+    "caption": "3. Drag rules and AND, OR and NOT gates onto the canvas",
+    "speech": "Back in our rule set, we drag blocks from the palette onto the canvas: our new condition, three rules written in C sharp, and the logic gates, AND, OR and NOT."
+  },
+  {
+    "id": "connect",
+    "caption": "4. Connect the blocks into one decision",
+    "speech": "Auto layout tidies things up. Then we connect the blocks. Country and guarantor feed the OR gate, so one of them is enough. Is blacklisted goes through NOT. All three branches meet in AND, which feeds the decision."
+  },
+  {
+    "id": "problem",
+    "caption": "5. Fix a problem: set the list of accepted countries",
+    "speech": "The problems tab shows what is still wrong. The country rule needs its list of countries. We select it, and add Belgium, Luxembourg and the Netherlands. The error is gone. Only a warning is left: there is no test case yet."
+  },
+  {
+    "id": "formula",
+    "caption": "The whole diagram, as a formula",
+    "speech": "The formula tab reads the whole diagram back in one line. We save the draft."
+  },
+  {
+    "id": "testrun",
+    "caption": "6. Test run: green is satisfied, red is not",
+    "speech": "Now a test run. We paste a made-up application, and run it. Green blocks are satisfied, red ones are not. Hovering over a red rule tells us why. Here, France is not on the list. The guarantor still makes the decision true."
+  },
+  {
+    "id": "testcase",
+    "caption": "Save the run as a test case, checked before every publish",
+    "speech": "We keep this run as a test case. Every test case has to pass before a version can be published."
+  },
+  {
+    "id": "publish",
+    "caption": "7. Publish version 1",
+    "speech": "We publish, with a short comment. This becomes version one."
+  },
+  {
+    "id": "engine",
+    "caption": "8. Call the engine: the new version is live, no restart",
+    "speech": "The engine picks it up within seconds, without a restart. This is a real call to its evaluation API. An applicant from the Netherlands, without a guarantor, is accepted by version one."
+  },
+  {
+    "id": "change",
+    "caption": "9. Change the rule and publish version 2",
+    "speech": "The policy changes: the Netherlands are no longer accepted. We remove them from the list, and publish version two."
+  },
+  {
+    "id": "engine2",
+    "caption": "The engine now answers with version 2",
+    "speech": "The very same call is now answered by version two, and the decision is false."
+  },
+  {
+    "id": "compare",
+    "caption": "10. Compare two versions",
+    "speech": "In the version history, we can compare versions. The two formulas are shown word by word, so the difference stands out."
+  },
+  {
+    "id": "retire",
+    "caption": "11. Retire version 2 to roll back",
+    "speech": "To roll back, we retire version two, and say why. Version one is active again."
+  },
+  {
+    "id": "engine3",
+    "caption": "Rolled back: the engine serves version 1 again",
+    "speech": "And the engine is back on version one. The same applicant is accepted again."
+  },
+  {
+    "id": "coderules",
+    "caption": "12. C# rules are locked: only their parameters can be set",
+    "speech": "Rules written in C sharp are locked. In Rule Studio you can read what they do, and set their parameters, but you cannot change their logic."
+  },
+  {
+    "id": "history",
+    "caption": "13. Version history keeps every version, also retired ones",
+    "speech": "The version history keeps every version, including the retired one, with its comment."
+  },
+  {
+    "id": "audit",
+    "caption": "14. Audit log: who changed what, and when",
+    "speech": "Finally, the audit log records who changed what, and when. Test data is never recorded there."
+  },
+  {
+    "id": "outro",
+    "caption": "Rule Studio: build, test, publish and roll back",
+    "speech": "That's Rule Studio. Build rules visually, test them, publish them, and roll back safely."
+  }
+]
