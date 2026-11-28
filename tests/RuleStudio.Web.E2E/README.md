@@ -5,6 +5,8 @@ Playwright tests of Rule Studio in a real browser, against the real Studio, engi
 - `specs/acceptance.spec.ts`: one test for each acceptance criterion of SPEC 2 section 14, named after it.
 - `specs/screens.spec.ts`: screens and dialogs that need a real browser (Monaco, downloads, the canvas, reloads).
 - `specs/canvas-performance.spec.ts`: a canvas of 200 nodes pans, zooms and drags.
+- `specs/accessibility.spec.ts`: axe over the pages and dialogs, failing on a serious or critical issue. Only the canvas
+  surface (`.react-flow__renderer`) is left out; `helpers/axe.ts` has the check.
 
 Every test also fails on a Content Security Policy violation, an uncaught error or a console error. A test that
 provokes a refusal names the status and path it expects (`guard.expectStatus`). All data is fictitious.

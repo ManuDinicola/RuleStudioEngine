@@ -13,7 +13,7 @@ async function open(draft?: Graph) {
     renderApp('/rule-sets/loan');
     const palette = await screen.findByRole('complementary', { name: 'Palette' });
     await within(palette).findByRole('button', { name: 'Add Country in list' });
-    await within(palette).findByRole('button', { name: 'Add Applicant is an adult' });
+    await within(palette).findByRole('button', { name: 'Add Applicant is an adult v2' });
     return userEvent.setup();
 }
 
@@ -85,7 +85,7 @@ describe('keyboard operation', () => {
         };
         const and = await add('AND gate');
         const country = await add('Country in list');
-        const adult = await add('Applicant is an adult');
+        const adult = await add('Applicant is an adult v2');
 
         await openNode(user, and);
         await choose(user, 'Output connects to', 'Decision');

@@ -65,7 +65,7 @@ async function open(latest = 3) {
     );
     renderApp('/rule-sets/loan');
     const palette = await screen.findByRole('complementary', { name: 'Palette' });
-    await within(palette).findByRole('button', { name: 'Add Applicant is an adult' });
+    await within(palette).findByRole('button', { name: /^Add Applicant is an adult v[0-9]+$/ });
     await waitFor(() => {
         expect(node('a')).toHaveTextContent('applicant.age >= 18');
     });
