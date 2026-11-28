@@ -1,0 +1,21 @@
+# Added to docker-compose.yml by run.mjs. DEVELOPMENT ONLY, like that file.
+# A second Studio on the same database with four-eyes on, for the four-eyes acceptance criterion.
+services:
+  studio:
+    image: ${E2E_PROJECT:-rulestudio-e2e}-studio
+
+  studio-four-eyes:
+    image: ${E2E_PROJECT:-rulestudio-e2e}-studio
+    pull_policy: never
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development # DevAuth: development only
+      AllowedHosts: localhost;127.0.0.1
+      ConnectionStrings__RuleStudio: >-
+        Host=db;Database=rules;Username=rules_studio;Password=dev-only-studio;GSS Encryption Mode=Disable
+      RuleStudio__Engine__BaseUrl: http://engine:8080
+      RuleStudio__RequireFourEyes: "true"
+    ports:
+      - "127.0.0.1:${FOUR_EYES_PORT:-15301}:8080"
+    depends_on:
+      studio:
+        condition: service_started

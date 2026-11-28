@@ -128,6 +128,8 @@ ipch/
 
 # Visual Studio Trace Files
 *.e2e
+# Not a trace file: the folder of the Playwright tests (it has a .gitignore of its own).
+!tests/RuleStudio.Web.E2E/
 
 # TFS 2012 Local Workspace
 $tf/

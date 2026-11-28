@@ -87,6 +87,38 @@ const contextBox = () =>
 beforeEach(stubCanvas);
 
 describe('test cases tab', () => {
+    it('keeps the numbers of a context as written when the list is read again', async () => {
+        // The second answer differs: only then does the query library rebuild what it holds.
+        let answers = 0;
+        const { user, lists } = await open({
+            own: (request, path) =>
+                path === casesPath && request.method === 'GET'
+                    ? new Response(
+                          answers++ === 0
+                              ? listBody
+                              : listBody.replace('12345678901234567890', '12345678901234567891'),
+                          { headers: { 'Content-Type': 'application/json' } },
+                      )
+                    : undefined,
+        });
+        await user.click(press('Delete Child'));
+        await user.click(
+            within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+        );
+        await waitFor(() => {
+            expect(lists()).toBe(2);
+        });
+        await waitFor(() => {
+            expect(screen.queryByRole('dialog')).toBeNull();
+        });
+
+        await user.click(press('Edit Adult'));
+
+        expect((await contextBox()).value).toBe(
+            ['{', '  "age": 12345678901234567891', '}'].join('\n'),
+        );
+    });
+
     it('lists the cases with their expected decision, not run yet', async () => {
         await open();
         expect(row('Adult')).toHaveTextContent(/TRUE.*Not run/);
