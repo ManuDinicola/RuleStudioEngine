@@ -1,10 +1,8 @@
 import { HistoryIcon } from 'lucide-react';
 import { lazy, Suspense, useMemo } from 'react';
 import { Link, useParams } from 'react-router';
-import { toFormula } from '@/canvas/formula';
 import { positioned } from '@/canvas/layout';
 import { useCatalog } from '@/catalog/queries';
-import { Formula } from '@/components/Formula';
 import { Loading } from '@/components/Loading';
 import { PageHeader } from '@/components/PageHeader';
 import { ProblemAlert } from '@/components/ProblemAlert';
@@ -16,13 +14,15 @@ import { useDraft, useRuleSet } from './queries';
 
 // React Flow is loaded when a diagram is first shown.
 const Editor = lazy(async () => ({ default: (await import('@/canvas/editor/Editor')).Editor }));
-const GraphView = lazy(async () => ({ default: (await import('@/canvas/GraphView')).GraphView }));
+const ReadOnlyRuleSet = lazy(async () => ({
+    default: (await import('@/canvas/ReadOnlyRuleSet')).ReadOnlyRuleSet,
+}));
 
 const text = strings.ruleSet;
 
 /**
  * The draft of a rule set, or its active version when there is none. Who may edit gets the canvas editor; Viewers, and
- * everyone when the rule set is archived, get a read-only diagram with its formula.
+ * everyone when the rule set is archived, get a read-only diagram with its formula and tests.
  */
 export function RuleSetPage() {
     const { id = '' } = useParams();
@@ -76,20 +76,15 @@ export function RuleSetPage() {
                         <div className="flex flex-wrap items-center gap-2 text-sm">
                             <DraftStatus ruleSet={ruleSet.data} draft={draft.data} />
                         </div>
-                        <div className="overflow-hidden rounded-lg border bg-background shadow-xs">
-                            <div className="h-[32rem]">
-                                <Suspense fallback={<Loading />}>
-                                    <GraphView
-                                        key={id}
-                                        graph={graph}
-                                        catalog={catalog}
-                                        title={ruleSet.data.name}
-                                        readOnly
-                                    />
-                                </Suspense>
-                            </div>
-                            <Formula text={toFormula(graph, catalog)} />
-                        </div>
+                        <Suspense fallback={<Loading />}>
+                            <ReadOnlyRuleSet
+                                key={id}
+                                ruleSetId={id}
+                                graph={graph}
+                                catalog={catalog}
+                                title={ruleSet.data.name}
+                            />
+                        </Suspense>
                     </>
                 )
             ) : (

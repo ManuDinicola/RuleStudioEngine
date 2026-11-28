@@ -118,6 +118,43 @@ const en = {
             count === undefined ? 'Problems' : `Problems (${String(count)})`,
         json: 'JSON',
         testRun: 'Test run',
+        testCases: (count: number | undefined) =>
+            count === undefined ? 'Test cases' : `Test cases (${String(count)})`,
+    },
+    testCases: {
+        table: 'Test cases',
+        columns: {
+            name: 'Name',
+            expected: 'Expected',
+            result: 'Last result',
+            actions: 'Actions',
+        },
+        empty: 'No test cases yet.',
+        target: 'Run against',
+        draft: 'Draft (as saved)',
+        version: (version: number, retired: boolean) =>
+            `Version ${String(version)}${retired ? ' (retired)' : ''}`,
+        runAll: 'Run all',
+        unsaved: 'Changes on the canvas that are not saved are not included in the run.',
+        summary: (passed: number, failed: number) =>
+            `${String(passed)} passed, ${String(failed)} failed`,
+        notRun: 'Not run',
+        passed: 'Passed',
+        decided: (decision: string) => `Failed: decided ${decision}`,
+        failedWith: (error: string | null | undefined) =>
+            error ? `Failed: ${error}` : 'Failed: no decision',
+        loadFailed: 'The test cases could not be read.',
+        runFailed: 'The test cases could not be run.',
+        add: 'Add test case',
+        edit: 'Edit',
+        editTitle: 'Edit test case',
+        editLabel: (name: string) => `Edit ${name}`,
+        delete: 'Delete',
+        deleteLabel: (name: string) => `Delete ${name}`,
+        deleteTitle: 'Delete test case',
+        deleteDescription: (name: string) =>
+            `Delete the test case “${name}”? This cannot be undone.`,
+        deleteFailed: 'The test case could not be deleted.',
     },
     jsonEditor: {
         tabHint: 'Tab indents in this editor. Press Ctrl+M to let Tab move the focus instead.',

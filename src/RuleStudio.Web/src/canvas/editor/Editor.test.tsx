@@ -133,7 +133,7 @@ describe('without the right to edit', () => {
     ])('shows %s no palette and no editor actions', async (_, user, archived) => {
         serve(user, archived);
         renderApp('/rule-sets/loan');
-        expect(await screen.findByText('Formula')).toBeInTheDocument();
+        expect(await screen.findByRole('region', { name: 'Formula' })).toBeInTheDocument();
         await waitFor(() => {
             expect(nodes()).toHaveLength(1);
         });
