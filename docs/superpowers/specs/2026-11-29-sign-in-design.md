@@ -105,7 +105,7 @@ Engine:
 - Code flow with PKCE, state and nonce.
 - The client authenticates with a secret or a signed assertion (private key, or a token file from workload
   identity). **[proposed]**
-- Roles are read at sign-in from the ID token, plus UserInfo when `GetClaimsFromUserInfo` is true. Studio does not
+- Roles are read at sign-in from the ID token, plus UserInfo when the setting `GetClaimsFromUserInfo` is true (default false). Studio does not
   read the access token. Some providers (Keycloak) need a mapper to put roles there.
 - Roles include each other as today. A signed-in user with no mapped role gets 403 and a clear page.
 - A role change takes effect at the next sign-in, at most 8 hours later.
@@ -118,8 +118,8 @@ Engine:
 | Operation | Permission |
 |---|---|
 | Evaluate a published rule set | Evaluate |
-| List rules, context schemas and rule sets; read one; validate a rule set | Evaluate or Studio **[proposed]** |
-| The two Studio-only operations of today | Studio |
+| List rules, context schemas and rule sets; read one rule set | Evaluate or Studio **[proposed]** |
+| Studio-only, as today: evaluate an inline expression, and validate a rule set | Studio |
 | Health, OpenAPI document | none (as today) |
 
 The implementation plan must list every engine route against this table. A new route without a rule is denied
@@ -166,9 +166,9 @@ The user guide must say so.
 - Drafts, published versions and audit entries store the stable identity next to the name (database migration).
 - Four-eyes compares stable identities.
 - Old rows have only a name: four-eyes then compares names, ignoring case, as today. Audit history is not rewritten.
-- **Changing provider (or Entra tenant) changes every identity.** A draft last edited before the change is compared
-  by name as well, so that the switch can't let someone publish their own draft. **[proposed]**: block when either
-  the stable identity or the name matches, whenever the issuers differ.
+- **Changing provider (or Entra tenant) changes every identity.** So four-eyes also compares names when the draft
+  was last edited under another issuer; a match of either one blocks publishing. This stops the switch from letting
+  someone publish their own draft. With the same issuer, only the stable identity counts. **[proposed]**
 - A token or sign-in without `sub`, or without the display name claim, is refused.
 
 ## 12. Moving from today
