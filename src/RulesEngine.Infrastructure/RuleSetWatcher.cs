@@ -83,7 +83,10 @@ internal sealed partial class RuleSetWatcher(
     {
         _registration?.Dispose();
         _files?.Dispose();
-        _stopping.Dispose();
+
+        // _stopping is deliberately not disposed. A host can be stopped by two callers at once (StopAsync also ends
+        // Run, which then stops and disposes the host), so StopAsync may run during or after Dispose and must still
+        // work. Without a timer or a wait handle, the source holds nothing that needs releasing.
     }
 
     private async Task CheckPeriodicallyAsync(string folder, CancellationToken ct)

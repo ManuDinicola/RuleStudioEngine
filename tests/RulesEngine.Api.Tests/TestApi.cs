@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using RulesEngine.Application;
 
@@ -123,7 +124,21 @@ internal sealed class TestApi : WebApplicationFactory<Program>
             services.Remove(real);
             services.AddSingleton<IRuleRegistry>(provider =>
                 Rules.Wrap((IRuleRegistry)real.ImplementationFactory!(provider)));
+            services.AddSingleton<IHostLifetime, HeldStart>();
         });
+    }
+
+    // Starts like the base method, but the service waits until this thread is watching its start (see HeldStart).
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        var host = builder.Build();
+        var lifetime = (HeldStart)host.Services.GetRequiredService<IHostLifetime>();
+
+        // Everything StartAsync does with the host's services happens before it returns.
+        var started = host.StartAsync();
+        lifetime.Release();
+        started.GetAwaiter().GetResult();
+        return host;
     }
 
     protected override void Dispose(bool disposing)
