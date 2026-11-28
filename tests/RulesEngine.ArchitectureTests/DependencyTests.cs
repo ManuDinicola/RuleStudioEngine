@@ -104,6 +104,18 @@ public sealed class DependencyTests
     public void Only_the_development_settings_turn_the_development_scheme_on() =>
         Assert.Equal(["appsettings.Development.json"], EngineFiles("appsettings*.json", "DevAuth"));
 
+    // SPEC 2 section 13: Studio's development scheme is registered only in Development. StudioAuthentication does
+    // that (its tests build the host in Production and find no such scheme); nothing else may name the handler.
+    [Fact]
+    public void Only_the_gated_registration_uses_the_Studio_development_scheme_handler() =>
+        Assert.Equal(
+            ["DevAuthHandler.cs", "StudioAuthentication.cs"],
+            SourceFiles("RuleStudio.*", "*.cs", "DevAuthHandler"));
+
+    [Fact]
+    public void Only_the_development_settings_name_a_Studio_development_user() =>
+        Assert.Equal(["appsettings.Development.json"], SourceFiles("RuleStudio.*", "appsettings*.json", "DevAuth"));
+
     // SPEC 2 section 9: the migration bundle applies migrations, never the application.
     [Theory]
     [InlineData("Migrate(")]
@@ -121,7 +133,11 @@ public sealed class DependencyTests
 
     /// <summary>The names of the engine's source files, build output aside, that contain the text.</summary>
     private static IEnumerable<string> EngineFiles(string pattern, string text) =>
-        Directory.EnumerateDirectories(Path.Combine(RepositoryRoot(), "src"), "RulesEngine.*")
+        SourceFiles("RulesEngine.*", pattern, text);
+
+    /// <summary>The names of the source files of the projects, build output aside, that contain the text.</summary>
+    private static IEnumerable<string> SourceFiles(string projects, string pattern, string text) =>
+        Directory.EnumerateDirectories(Path.Combine(RepositoryRoot(), "src"), projects)
             .SelectMany(project => Directory.EnumerateFiles(project, pattern, SearchOption.AllDirectories)
                 .Where(file => Path.GetRelativePath(project, file).Split(Path.DirectorySeparatorChar)[0]
                     is not ("bin" or "obj")))

@@ -1,5 +1,63 @@
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using RuleStudio.Api;
+using RuleStudio.Api.Auth;
+using RuleStudio.Api.Me;
+using RuleStudio.Api.Security;
+using RuleStudio.Application;
+using RuleStudio.Infrastructure.Persistence;
+
 var builder = WebApplication.CreateBuilder(args);
 
+var connectionString = builder.Configuration.GetConnectionString("RuleStudio");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException("ConnectionStrings:RuleStudio is not set.");
+}
+
+builder.Services.AddDbContext<RuleStudioDbContext>(options => options.UseRuleStudioDatabase(connectionString));
+builder.Services.AddOptions<StudioOptions>().Bind(builder.Configuration.GetSection(StudioOptions.Section));
+
+builder.Services.AddStudioAuthentication(builder.Configuration, builder.Environment);
+builder.Services.AddStudioAuthorization();
+builder.Services.AddApiAntiforgery(builder.Environment);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<UnexpectedErrorHandler>();
+
+// Parameters that cannot be bound throw, so that UnexpectedErrorHandler answers them as request-invalid.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+builder.Services.AddOpenApi();
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
+
 var app = builder.Build();
+
+app.UseSecurityHeaders(app.Environment);
+app.UseExceptionHandler();
+app.UseStartedResponseErrors();
+
+// Before authorisation: the SPA's files are public.
+app.UseStaticFiles();
+
+// Routing after them, so that no endpoint (a fallback for missing files, say) takes a file that exists.
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseApiAntiforgery();
+
+// Every endpoint requires Viewer unless it names a policy: .RequireAuthorization(StudioPolicies.Editor).
+var api = app.MapGroup("/api/v1");
+api.MapMe();
+
+app.MapAuth();
+app.MapOpenApi().AllowAnonymous();
+
+// Liveness runs no check: the process answering is enough.
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") })
+    .AllowAnonymous();
+
+app.MapSpa();
 
 app.Run();
