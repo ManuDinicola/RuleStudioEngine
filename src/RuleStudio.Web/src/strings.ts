@@ -592,6 +592,37 @@ const en = {
             `“${name}” was never published. It is deleted with its draft and test cases. This cannot be undone.`,
         deleteFailed: 'The rule set could not be deleted.',
     },
+    audit: {
+        subtitle: 'Who changed what and when, newest first. Context data is never recorded.',
+        loadFailed: 'The audit log could not be read.',
+        empty: 'No event matches these filters.',
+        columns: {
+            time: 'Time',
+            user: 'User',
+            action: 'Action',
+            entity: 'Entity',
+            version: 'Version',
+            details: 'Details',
+        },
+        entityTypes: {
+            RuleSet: 'Rule set',
+            Condition: 'Condition',
+            TestCase: 'Test case',
+        } as Record<string, string>,
+        filters: {
+            entityType: 'Entity type',
+            allTypes: 'All entity types',
+            entityId: 'Entity id',
+            actor: 'User',
+            from: 'From',
+            to: 'To',
+        },
+        apply: 'Apply filters',
+        previous: 'Previous',
+        next: 'Next',
+        pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
+        version: (version: number) => `v${version}`,
+    },
 };
 
 export type Strings = typeof en;
