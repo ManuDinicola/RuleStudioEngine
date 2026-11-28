@@ -47,7 +47,10 @@ internal static class EvaluationEndpoints
         }
 
         // Before the request is validated, so that a caller without the role learns nothing about its expression.
-        if (IsInline(body.Json) && StudioAccess.Check(http.HttpContext) is { } refusal)
+        var refusal = IsInline(body.Json)
+            ? await StudioAccess.CheckAsync(http.HttpContext).ConfigureAwait(false)
+            : null;
+        if (refusal is not null)
         {
             return refusal;
         }

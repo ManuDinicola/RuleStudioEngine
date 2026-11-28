@@ -31,7 +31,8 @@ curl -s http://localhost:8080/api/v1/evaluations -H "Content-Type: application/j
 An inline expression needs the `RulesEngine.Studio` role. In Development, the caller states it in a header:
 
 ```sh
-curl -s http://localhost:8080/api/v1/evaluations -H "Content-Type: application/json"   -H "Authorization: DevAuth RulesEngine.Studio" -d '{
+curl -s http://localhost:8080/api/v1/evaluations -H "Content-Type: application/json" \
+  -H "Authorization: DevAuth RulesEngine.Studio" -d '{
   "contextSchema": "loan-application",
   "expression": { "kind": "rule", "rule": "loan.has-guarantor" },
   "context": { "applicant": { "age": 34, "countryCode": "FR" }, "amount": 25000, "hasGuarantor": true }
@@ -261,13 +262,17 @@ Without a valid sign-in the answer is `401` `unauthorized`; signed in without th
 checked before the request is validated. For an inline evaluation the body must first be read, so a body that is too
 large, not `application/json` or not a JSON object gets that error instead. Role names are case-sensitive.
 
-**Microsoft Entra ID** is on when `AzureAd:ClientId` is set. The caller sends `Authorization: Bearer <token>`, and
-the role must be in the token's `roles` claim; a scope (`scp`) does not count.
+Callers are authenticated only for those two operations. The others ignore the `Authorization` header, so a bad
+token or an unreachable tenant does not affect them. If a caller cannot be checked, the answer is `401`.
+
+**Microsoft Entra ID** is on when `AzureAd:ClientId` is set. The caller sends `Authorization: Bearer <token>`, an
+application (client-credentials) token with the role in its `roles` claim. A delegated token, one with a scope claim
+(`scp`), is `403` even when the user has the role.
 
 | Setting | Environment variable | Value |
 |---|---|---|
 | `AzureAd:Instance` | `AzureAd__Instance` | `https://login.microsoftonline.com/` |
-| `AzureAd:TenantId` | `AzureAd__TenantId` | The tenant id |
+| `AzureAd:TenantId` | `AzureAd__TenantId` | The tenant's GUID or a verified domain; `common`, `organizations` and `consumers` stop startup |
 | `AzureAd:ClientId` | `AzureAd__ClientId` | The client id of the engine's app registration |
 
 In that app registration, define the app role `RulesEngine.Studio` with applications as its allowed member type, and

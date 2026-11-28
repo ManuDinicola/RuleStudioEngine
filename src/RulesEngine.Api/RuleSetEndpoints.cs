@@ -70,7 +70,7 @@ internal static class RuleSetEndpoints
         IOptions<RulesEngineOptions> options,
         CancellationToken ct)
     {
-        if (StudioAccess.Check(http.HttpContext) is { } refusal)
+        if (await StudioAccess.CheckAsync(http.HttpContext).ConfigureAwait(false) is { } refusal)
         {
             return refusal;
         }

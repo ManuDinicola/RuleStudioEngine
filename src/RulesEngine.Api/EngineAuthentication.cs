@@ -31,8 +31,13 @@ internal static class EngineAuthentication
         {
             authentication.AddMicrosoftIdentityWebApi(configuration, EntraSection);
 
-            // Built at startup: incomplete settings would otherwise fail every request, anonymous ones included.
-            services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme).ValidateOnStart();
+            // Built at startup, so that incomplete settings stop it instead of failing sign-ins later.
+            services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+                .Validate(
+                    _ => NamesOneTenant(configuration[$"{EntraSection}:TenantId"]),
+                    $"{EntraSection}:TenantId must be the tenant's GUID or a verified domain name. Shared values such "
+                    + "as 'common', 'organizations' and 'consumers' would let other tenants in.")
+                .ValidateOnStart();
         }
 
         if (development)
@@ -52,4 +57,20 @@ internal static class EngineAuthentication
 
         return services;
     }
+
+    /// <summary>
+    /// Stops ASP.NET from adding the authentication middleware, which it otherwise does by itself and which signs in
+    /// every request. <see cref="StudioAccess"/> authenticates where it is needed.
+    /// </summary>
+    public static IApplicationBuilder LeaveAuthenticationToEndpoints(this IApplicationBuilder app)
+    {
+        // The marker UseAuthentication leaves; WebApplication has no public way to say this.
+        app.Properties["__AuthenticationMiddlewareSet"] = true;
+        return app;
+    }
+
+    // A domain has a dot, which none of the shared values has. Whether it is verified, only Entra knows.
+    private static bool NamesOneTenant(string? tenant) =>
+        Guid.TryParseExact(tenant, "D", out _)
+        || (Uri.CheckHostName(tenant) == UriHostNameType.Dns && tenant!.Contains('.', StringComparison.Ordinal));
 }

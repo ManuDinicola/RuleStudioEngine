@@ -37,10 +37,9 @@ Telemetry.WarnAboutIgnoredEndpoints(
 
 app.UseExceptionHandler();
 
-// After the exception handler, so that a failure here is also answered with problem details.
-app.UseAuthentication();
+// No request is authenticated on its way in: callers are anonymous unless an endpoint checks them (StudioAccess).
+app.LeaveAuthenticationToEndpoints();
 
-// Callers are anonymous unless an endpoint checks them: see StudioAccess.
 var api = app.MapGroup("/api/v1");
 api.MapEvaluations();
 api.MapContextSchemas();

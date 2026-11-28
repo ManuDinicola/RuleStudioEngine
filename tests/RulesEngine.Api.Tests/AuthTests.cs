@@ -198,6 +198,41 @@ public sealed class AuthTests
         Assert.Contains("IDW10106", thrown.ToString(), StringComparison.Ordinal);
     }
 
+    // A shared endpoint would accept the tokens of any tenant, or of personal accounts.
+    [Theory]
+    [InlineData("common")]
+    [InlineData("Organizations")]
+    [InlineData("consumers")]
+    [InlineData(" common")]
+    [InlineData("contoso")]
+    [InlineData("10.0.0.1")]
+    [InlineData("contoso.com/../common")]
+    public void A_tenant_id_that_does_not_name_one_tenant_stops_startup(string tenant)
+    {
+        using var api = EntraApi(tenant);
+
+        var thrown = Record.Exception(() => api.StartClient());
+
+        Assert.NotNull(thrown);
+        Assert.Contains("AzureAd:TenantId", thrown.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("11111111-1111-1111-1111-111111111111")]
+    [InlineData("contoso.onmicrosoft.com")]
+    public async Task A_tenant_guid_or_domain_starts(string tenant)
+    {
+        using var api = EntraApi(tenant);
+
+        Assert.Equal(HttpStatusCode.OK, (await api.GetAsync("/health/ready")).Status);
+    }
+
+    private static TestApi EntraApi(string tenant) =>
+        new TestApi { Authorization = null }
+            .WithHostSetting("AzureAd:Instance", "https://login.microsoftonline.com/")
+            .WithHostSetting("AzureAd:TenantId", tenant)
+            .WithHostSetting("AzureAd:ClientId", "22222222-2222-2222-2222-222222222222");
+
     [Fact]
     public async Task The_document_lists_401_and_403_for_the_protected_operations_only()
     {
