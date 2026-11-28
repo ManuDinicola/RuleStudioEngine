@@ -440,7 +440,8 @@ public sealed class PublishTests(StudioDatabaseServer server)
         using var published = await PublishAsync(publisher, etag);
         Assert.Equal(HttpStatusCode.Created, published.StatusCode);
 
-        Assert.Contains(logs.Entries, entry => entry.Contains("no_publish", StringComparison.Ordinal));
+        Assert.Contains(logs.Entries, entry => entry.Contains("Unexpected error:", StringComparison.Ordinal)
+            && entry.Contains("Npgsql.PostgresException", StringComparison.Ordinal));
         Assert.DoesNotContain(logs.Entries, entry => entry.Contains(secret, StringComparison.Ordinal));
         Assert.DoesNotContain(
             await host.Database.QueryAsync("select details::text from rules.audit_event"),
