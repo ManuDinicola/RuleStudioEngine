@@ -95,6 +95,72 @@ public sealed class GraphShapeCheckInputTests
         Assert.Contains("nodes[2].operator: '�op' is not a gate operator", problems);
     }
 
+    [Theory]
+    [MemberData(nameof(BadTexts))]
+    public void Bad_text_in_members_the_type_does_not_use_is_reported(string because)
+    {
+        var text = Text(because);
+        var graph = Graph(
+            [
+                Decision() with { Operator = text },
+                Gate("g", GateOperators.And) with { Rule = text, Condition = new ConditionRef(text, 1), Parameters = Parse(@"{ ""a"": ""\ud800"" }") },
+                Rule("r") with { Operator = text },
+                Condition("c") with { Rule = text },
+            ],
+            [Edge("g", "decision")]);
+
+        var problems = GraphShapeCheck.Check(graph).Select(p => p.Message).ToList();
+
+        Assert.True(
+            problems.SequenceEqual([
+                $"nodes[0].operator: {Bad}",
+                $"nodes[1].rule: {Bad}",
+                $"nodes[1].condition.id: {Bad}",
+                $"nodes[1].parameters: {Bad}",
+                $"nodes[2].operator: {Bad}",
+                $"nodes[3].rule: {Bad}",
+            ]),
+            because + ": " + string.Join(" | ", problems));
+    }
+
+    [Fact]
+    public void Content_of_unused_parameters_is_checked()
+    {
+        var graph = Graph(
+            [
+                Decision(),
+                Condition("c") with { Parameters = Parse(ExpressionImporterInputTests.Nested(33)) },
+                Gate("g", GateOperators.Or) with { Parameters = Parse(@"{ ""a"": 1, ""a"": 2 }") },
+            ],
+            []);
+
+        Assert.Equal(
+            ["nodes[1].parameters: must not be nested more than 32 levels", "nodes[2].parameters: has the member 'a' twice"],
+            GraphShapeCheck.Check(graph).Select(p => p.Message));
+    }
+
+    [Fact]
+    public void Clean_unused_members_are_accepted_and_the_graph_serializes()
+    {
+        var graph = Graph(
+            [Decision(), Gate("g", GateOperators.And) with { Rule = "x", Condition = new ConditionRef("Y y", 0), Parameters = Parse("[1]") }],
+            []);
+
+        Assert.Empty(GraphShapeCheck.Check(graph));
+        Assert.NotEmpty(JsonSerializer.Serialize(graph, JsonSerializerOptions.Web));
+    }
+
+    [Fact]
+    public void Node_ids_on_problems_are_at_most_64_characters()
+    {
+        var id = new string('i', 64);
+        var graph = Graph([Decision(), Gate(id, "nand"), Gate(id + "x", "nand")], []);
+
+        Assert.Equal(
+            [(id, "nodes[1].operator: 'nand' is not a gate operator"), (null, "nodes[2].id: must be 1 to 64 characters and not blank"), (null, "nodes[2].operator: 'nand' is not a gate operator")],
+            GraphShapeCheck.Check(graph).Select(p => (p.NodeId, p.Message)));
+    }
+
     private static string Text(string name) => name switch
     {
         "lone high surrogate" => "\ud800",

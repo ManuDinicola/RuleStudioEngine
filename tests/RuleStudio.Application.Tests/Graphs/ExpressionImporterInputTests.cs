@@ -146,6 +146,57 @@ public sealed class ExpressionImporterInputTests
             Assert.Single(ExpressionImporter.Import(Parse(different)).Problems).Message);
     }
 
+    [Fact]
+    public void Node_ids_longer_than_64_characters_are_not_put_on_problems()
+    {
+        var id = new string('i', 100_000);
+        var result = ExpressionImporter.Import(Parse($$"""
+            { "contextSchema": "s", "expression": { "kind": "rule", "id": "{{id}}", "rule": "r", "x": 1, "y": 2 } }
+            """));
+
+        Assert.Equal(2, result.Problems.Count);
+        Assert.All(result.Problems, p => Assert.Null(p.NodeId));
+    }
+
+    [Fact]
+    public void Node_ids_of_64_characters_are_put_on_problems()
+    {
+        var id = new string('i', 64);
+        var result = ExpressionImporter.Import(Parse($$"""
+            { "contextSchema": "s", "expression": { "kind": "rule", "id": "{{id}}", "rule": "r", "x": 1 } }
+            """));
+
+        Assert.Equal(id, Assert.Single(result.Problems).NodeId);
+    }
+
+    [Fact]
+    public void Copies_of_a_condition_version_may_differ_in_member_order()
+    {
+        var json = """
+            { "contextSchema": "s", "expression": { "kind": "and", "children": [
+              { "kind": "condition", "order": 10, "condition": { "id": "c", "version": 1, "match": "all",
+                "clauses": [ { "field": "a", "operator": "eq", "value": { "x": 1, "y": [ { "p": 1, "q": 2 } ] } } ] } },
+              { "kind": "condition", "order": 20, "condition": { "clauses": [ { "value": { "y": [ { "q": 2, "p": 1 } ], "x": 1 }, "operator": "eq", "field": "a" } ],
+                "match": "all", "version": 1, "id": "c" } } ] } }
+            """;
+
+        var result = ExpressionImporter.Import(Parse(json));
+
+        Assert.Empty(result.Problems);
+        Assert.Single(result.Conditions);
+    }
+
+    [Fact]
+    public void Copies_of_a_condition_version_with_reordered_arrays_differ()
+    {
+        static string Copy(int order, string values) => $$"""
+            { "kind": "condition", "order": {{order}}, "condition": { "id": "c", "version": 1, "match": "all", "clauses": [ { "field": "a", "operator": "in", "value": {{values}} } ] } }
+            """;
+        var json = $$"""{ "contextSchema": "s", "expression": { "kind": "and", "children": [ {{Copy(10, "[1, 2]")}}, {{Copy(20, "[2, 1]")}} ] } }""";
+
+        Assert.Contains("defined twice", Assert.Single(ExpressionImporter.Import(Parse(json)).Problems).Message, StringComparison.Ordinal);
+    }
+
     internal static string Nested(int depth) => string.Concat(Enumerable.Repeat("""{ "a": """, depth)) + "1" + new string('}', depth);
 
     private static JsonElement Parse(string json)

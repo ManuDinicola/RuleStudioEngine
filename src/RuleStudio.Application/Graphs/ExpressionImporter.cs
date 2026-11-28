@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using RuleStudio.Domain;
 
@@ -96,7 +95,7 @@ public static class ExpressionImporter
     {
         if (problems.Count < GraphShapeCheck.MaxProblems)
         {
-            problems.Add(new Problem(ProblemCodes.DefinitionInvalid, ProblemSeverities.Error, nodeId, $"{location}: {message}"));
+            problems.Add(new Problem(ProblemCodes.DefinitionInvalid, ProblemSeverities.Error, JsonInput.NodeIdOrNull(nodeId), $"{location}: {message}"));
         }
     }
 
@@ -345,7 +344,7 @@ public static class ExpressionImporter
             }
 
             var reference = new ConditionRef(conditionId, version);
-            var text = Minified(match, clauses);
+            var text = Canonical(match, clauses);
             if (_conditionTexts.TryGetValue(reference, out var known))
             {
                 if (known != text)
@@ -432,17 +431,8 @@ public static class ExpressionImporter
             return key;
         }
 
-        // The definition as one canonical text, to compare two inline copies of a condition version.
-        private static string Minified(string match, JsonElement clauses)
-        {
-            using var stream = new MemoryStream();
-            using (var writer = new Utf8JsonWriter(stream))
-            {
-                clauses.WriteTo(writer);
-            }
-
-            return match + "\n" + Encoding.UTF8.GetString(stream.ToArray());
-        }
+        // The definition as one text that ignores member order, to compare two inline copies of a condition version.
+        private static string Canonical(string match, JsonElement clauses) => match + "\n" + JsonInput.Canonical(clauses);
 
         private static string NewId(string prefix, HashSet<string> used)
         {

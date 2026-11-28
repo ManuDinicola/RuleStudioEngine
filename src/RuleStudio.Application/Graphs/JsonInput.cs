@@ -136,6 +136,60 @@ internal static class JsonInput
         return null;
     }
 
+    /// <summary>
+    /// The node id to put on a problem: only a valid id (1 to 64 characters of clean text), so a huge or broken id
+    /// from the input is never repeated in every problem.
+    /// </summary>
+    public static string? NodeIdOrNull(string? nodeId) =>
+        nodeId is { Length: > 0 and <= GraphShapeCheck.MaxIdLength } && !string.IsNullOrWhiteSpace(nodeId) && IsCleanText(nodeId)
+            ? nodeId
+            : null;
+
+    /// <summary>
+    /// Writes a checked value (see <see cref="ContentProblem"/>) as text with every object's members sorted by name,
+    /// so that two values that differ only in member order give the same text. Array order is kept.
+    /// </summary>
+    public static string Canonical(JsonElement value)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            WriteCanonical(writer, value);
+        }
+
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    // Recursive, but only over checked content, which nests at most MaxContentDepth levels.
+    private static void WriteCanonical(Utf8JsonWriter writer, JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                writer.WriteStartObject();
+                foreach (var property in value.EnumerateObject().OrderBy(p => p.Name, StringComparer.Ordinal))
+                {
+                    writer.WritePropertyName(property.Name);
+                    WriteCanonical(writer, property.Value);
+                }
+
+                writer.WriteEndObject();
+                break;
+            case JsonValueKind.Array:
+                writer.WriteStartArray();
+                foreach (var item in value.EnumerateArray())
+                {
+                    WriteCanonical(writer, item);
+                }
+
+                writer.WriteEndArray();
+                break;
+            default:
+                value.WriteTo(writer);
+                break;
+        }
+    }
+
     /// <summary>A user value made safe to quote in a message: at most 64 characters, bad characters replaced.</summary>
     public static string Echo(string? value)
     {

@@ -111,6 +111,7 @@ public static class GraphShapeCheck
             }
 
             CheckPosition(problems, nodeId, location, node.Position);
+            CheckUnusedMembers(problems, nodeId, location, node);
             if (node.Type is not null && !JsonInput.IsCleanText(node.Type))
             {
                 Add(problems, nodeId, location + ".type", JsonInput.BadText);
@@ -153,6 +154,31 @@ public static class GraphShapeCheck
         }
 
         return ids;
+    }
+
+    // Members the node's type does not use are ignored by the builder, but they are stored and written with the
+    // graph, so their text and content must be safe too. The members the type uses are checked by its own checks.
+    private static void CheckUnusedMembers(List<Problem> problems, string? nodeId, string location, GraphNode node)
+    {
+        if (node.Type != GraphNodeTypes.Gate && node.Operator is { } op && !JsonInput.IsCleanText(op))
+        {
+            Add(problems, nodeId, location + ".operator", JsonInput.BadText);
+        }
+
+        if (node.Type != GraphNodeTypes.CodeRule && node.Rule is { } rule && !JsonInput.IsCleanText(rule))
+        {
+            Add(problems, nodeId, location + ".rule", JsonInput.BadText);
+        }
+
+        if (node.Type != GraphNodeTypes.Condition && node.Condition?.Id is { } conditionId && !JsonInput.IsCleanText(conditionId))
+        {
+            Add(problems, nodeId, location + ".condition.id", JsonInput.BadText);
+        }
+
+        if (node.Type != GraphNodeTypes.CodeRule && node.Parameters is { } parameters && JsonInput.ContentProblem(parameters) is { } problem)
+        {
+            Add(problems, nodeId, location + ".parameters", problem);
+        }
     }
 
     private static void CheckPosition(List<Problem> problems, string? nodeId, string location, GraphPosition? position)
@@ -283,7 +309,7 @@ public static class GraphShapeCheck
     {
         if (problems.Count < MaxProblems)
         {
-            problems.Add(new Problem(ProblemCodes.DefinitionInvalid, ProblemSeverities.Error, nodeId, $"{location}: {message}"));
+            problems.Add(new Problem(ProblemCodes.DefinitionInvalid, ProblemSeverities.Error, JsonInput.NodeIdOrNull(nodeId), $"{location}: {message}"));
         }
     }
 }
