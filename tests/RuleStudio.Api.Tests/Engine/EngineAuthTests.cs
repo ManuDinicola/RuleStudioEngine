@@ -61,6 +61,7 @@ public sealed class EngineAuthTests
         });
         await using var api = WithTokens(new StudioApi { EnvironmentName = "Production" }, new FakeTokens(Token))
             .WithEngine(stub)
+            .WithServices(services => services.AddSingleton<ICodeRuleUsage>(new FixedUsage([])))
             .WithServices(services => services.AddLogging(logging => logging
                 .AddProvider(logs)
                 .AddFilter<CapturingLoggerProvider>((string?)null, LogLevel.Trace)));

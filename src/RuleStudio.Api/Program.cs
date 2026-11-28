@@ -4,10 +4,12 @@ using RuleStudio.Api;
 using RuleStudio.Api.Auth;
 using RuleStudio.Api.Catalog;
 using RuleStudio.Api.Me;
+using RuleStudio.Api.RuleSets;
 using RuleStudio.Api.Security;
 using RuleStudio.Application;
 using RuleStudio.Infrastructure.Engine;
 using RuleStudio.Infrastructure.Persistence;
+using RuleStudio.Infrastructure.RuleSets;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +27,7 @@ builder.Services.AddStudioAuthorization();
 builder.Services.AddApiAntiforgery(builder.Environment);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.AddRuleSets();
 
 // A token for the engine comes from the same Entra app registration as the sign-in.
 builder.Services.AddEngineClient(builder.Configuration, builder.Environment, OpenIdConnectDefaults.AuthenticationScheme);
@@ -56,6 +59,7 @@ app.UseApiAntiforgery();
 var api = app.MapGroup("/api/v1");
 api.MapMe();
 api.MapCatalog();
+api.MapRuleSets();
 
 app.MapAuth();
 app.MapOpenApi().AllowAnonymous();

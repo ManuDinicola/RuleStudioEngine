@@ -15,8 +15,8 @@ public static class EngineServiceCollectionExtensions
     private const int MaxTimeoutSeconds = 600;
 
     /// <summary>
-    /// Adds <see cref="IEngineClient"/> and <see cref="ICodeRuleUsage"/> from the <c>RuleStudio:Engine</c> settings.
-    /// Settings that cannot work throw here, so that the host does not start.
+    /// Adds <see cref="IEngineClient"/> from the <c>RuleStudio:Engine</c> settings. Settings
+    /// that cannot work throw here, so that the host does not start.
     /// </summary>
     /// <param name="services">The services.</param>
     /// <param name="configuration">Holds <c>RuleStudio:Engine</c> and <c>AzureAd</c>.</param>
@@ -66,7 +66,6 @@ public static class EngineServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IEngineClient, EngineClient>();
-        services.AddSingleton<ICodeRuleUsage, NoCodeRuleUsage>();
         return services;
     }
 
