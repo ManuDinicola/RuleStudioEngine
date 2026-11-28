@@ -1,16 +1,27 @@
 import type { ConditionInfo, GraphNode } from '@/canvas/types';
 import { clauseSummary } from '@/canvas/values';
+import { Button } from '@/components/ui/button';
 import { strings } from '@/strings';
 
 const text = strings.properties;
 
-/** A condition at the version the node uses. Its clauses are changed in the condition editor, not here. */
+/**
+ * A condition at the version the node uses. Its clauses are changed in the condition editor, which this opens, not
+ * here.
+ */
 export function ConditionProperties({
     node,
     condition,
+    newer,
+    onUpdate,
+    onEdit,
 }: {
     node: GraphNode;
     condition: ConditionInfo | undefined;
+    /** The newer version the node can be updated to, if there is one. */
+    newer: number | undefined;
+    onUpdate: () => void;
+    onEdit: () => void;
 }) {
     const clauses = Array.isArray(condition?.clauses) ? (condition.clauses as unknown[]) : [];
     return (
@@ -42,6 +53,16 @@ export function ConditionProperties({
                     </ul>
                 </div>
             )}
+            <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={onEdit}>
+                    {text.editCondition}
+                </Button>
+                {newer !== undefined && (
+                    <Button size="sm" onClick={onUpdate}>
+                        {text.updateTo(newer)}
+                    </Button>
+                )}
+            </div>
         </>
     );
 }

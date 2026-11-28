@@ -1,5 +1,6 @@
-import { LockIcon, SearchIcon, TriangleAlertIcon } from 'lucide-react';
+import { LockIcon, PlusIcon, SearchIcon, TriangleAlertIcon } from 'lucide-react';
 import { useId, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { strings } from '@/strings';
@@ -34,9 +35,11 @@ const groups: { id: PaletteGroup; title: string; empty: string; style: string }[
 export function Palette({
     items,
     onAdd,
+    onCreateCondition,
 }: {
     items: PaletteItem[];
     onAdd: (item: PaletteItem) => void;
+    onCreateCondition: () => void;
 }) {
     const [search, setSearch] = useState('');
     const id = useId();
@@ -75,12 +78,26 @@ export function Palette({
                     }
                     return (
                         <section key={group.id} aria-labelledby={`${id}-${group.id}`}>
-                            <h2
-                                id={`${id}-${group.id}`}
-                                className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                            >
-                                {group.title}
-                            </h2>
+                            <div className="mb-1.5 flex items-center justify-between gap-2">
+                                <h2
+                                    id={`${id}-${group.id}`}
+                                    className="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                                >
+                                    {group.title}
+                                </h2>
+                                {group.id === 'conditions' && (
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        className="size-6"
+                                        aria-label={text.newCondition}
+                                        title={text.newCondition}
+                                        onClick={onCreateCondition}
+                                    >
+                                        <PlusIcon aria-hidden="true" />
+                                    </Button>
+                                )}
+                            </div>
                             {members.length === 0 ? (
                                 <p className="text-xs text-muted-foreground">{group.empty}</p>
                             ) : (
