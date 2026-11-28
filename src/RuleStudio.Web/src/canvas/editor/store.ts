@@ -27,6 +27,8 @@ export interface EditorState extends History {
     /** Adds a node under a new id, which is returned. */
     addNode(node: Omit<GraphNode, 'id'>): string;
     removeNodes(nodeIds: readonly string[]): void;
+    /** Replaces the whole graph, such as by an import, as one step to undo. */
+    replace(graph: Graph): void;
     /** Removes nodes and edges as one change: what the Delete key does. */
     remove(nodeIds: readonly string[], edgeIds: readonly string[]): void;
     connect(source: string, target: string): void;
@@ -124,6 +126,9 @@ export function createEditorStore(initial: Graph): EditorStore {
             },
             removeNodes: (nodeIds) => {
                 change((graph) => operations.removeNodes(graph, nodeIds));
+            },
+            replace: (replacement) => {
+                change((graph) => (sameGraph(graph, replacement) ? graph : replacement));
             },
             remove: (nodeIds, edgeIds) => {
                 change((graph) =>

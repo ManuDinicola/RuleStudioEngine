@@ -11,6 +11,7 @@ export function ConditionNode({ data, selected }: NodeProps<CanvasNode>) {
         <NodeFrame
             selected={selected}
             result={result}
+            errors={data.errors}
             className="rounded-lg border-l-4 border-sky-300 border-l-sky-600 bg-sky-50"
         >
             <RuleCard

@@ -23,6 +23,11 @@ export function needsLayout(graph: Graph): boolean {
     return graph.nodes.every((node) => node.position.x === 0 && node.position.y === 0);
 }
 
+/** The graph as it can be drawn: laid out when it has no positions. */
+export function positioned(graph: Graph): Graph {
+    return needsLayout(graph) ? autoLayout(graph) : graph;
+}
+
 /**
  * The tree from left to right towards the decision, the inputs of a gate top to bottom in run order and the gate
  * centred between the first and the last. Nodes that do not lead to the decision are in a column on the far left.

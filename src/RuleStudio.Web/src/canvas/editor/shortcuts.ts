@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { EditorStore } from './store';
 
 const keyOwners = [
@@ -19,8 +19,23 @@ function ownsKeys(target: EventTarget | null): boolean {
 }
 
 /** Does what a key stands for. Answers whether it did, so that the browser then does nothing more. */
-export function handleShortcut(event: KeyboardEvent, store: EditorStore): boolean {
-    if (event.defaultPrevented || event.altKey || ownsKeys(event.target)) {
+export function handleShortcut(
+    event: KeyboardEvent,
+    store: EditorStore,
+    save?: () => void,
+): boolean {
+    if (event.defaultPrevented || event.altKey) {
+        return false;
+    }
+    // Saving works in text boxes too: the browser would save the page instead. Not behind a dialog.
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 's') {
+        const { target } = event;
+        if (!(target instanceof Element && target.closest('[role="dialog"]'))) {
+            save?.();
+        }
+        return true;
+    }
+    if (ownsKeys(event.target)) {
         return false;
     }
     const state = store.getState();
@@ -65,11 +80,19 @@ export function handleShortcut(event: KeyboardEvent, store: EditorStore): boolea
     }
 }
 
-/** Delete, Ctrl+Z, Ctrl+Y (or Ctrl+Shift+Z), Ctrl+C and Ctrl+V, wherever the focus is on the page. */
-export function useShortcuts(store: EditorStore) {
+/** Delete, Ctrl+S, Ctrl+Z, Ctrl+Y (or Ctrl+Shift+Z), Ctrl+C and Ctrl+V, wherever the focus is on the page. */
+export function useShortcuts(store: EditorStore, save: () => void) {
+    // The latest, so that the listener is added once.
+    const latest = useRef(save);
+    useEffect(() => {
+        latest.current = save;
+    });
     useEffect(() => {
         const listen = (event: KeyboardEvent) => {
-            if (handleShortcut(event, store)) {
+            const saveNow = () => {
+                latest.current();
+            };
+            if (handleShortcut(event, store, saveNow)) {
                 event.preventDefault();
             }
         };

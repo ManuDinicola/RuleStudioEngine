@@ -1,6 +1,7 @@
 import { Handle, Position } from '@xyflow/react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { strings } from '@/strings';
 import type { Overlay } from '../types';
 
 const outcomes: Record<string, string> = {
@@ -18,6 +19,7 @@ export function NodeFrame({
     output = true,
     selected,
     result,
+    errors,
     className,
     children,
 }: {
@@ -25,6 +27,7 @@ export function NodeFrame({
     output?: boolean;
     selected?: boolean;
     result?: Overlay[string];
+    errors?: string[];
     className?: string;
     children: ReactNode;
 }) {
@@ -41,6 +44,16 @@ export function NodeFrame({
         >
             {input && <Handle type="target" position={Position.Left} className={handle} />}
             {children}
+            {errors && (
+                <span
+                    data-node-error
+                    title={errors.join('\n')}
+                    className="absolute -top-2.5 -right-2.5 flex size-5 items-center justify-center rounded-full border-2 border-white bg-red-700 text-xs font-bold text-white"
+                >
+                    <span aria-hidden="true">!</span>
+                    <span className="sr-only">{strings.canvas.hasErrors(errors.join(' '))}</span>
+                </span>
+            )}
             {output && <Handle type="source" position={Position.Right} className={handle} />}
         </div>
     );

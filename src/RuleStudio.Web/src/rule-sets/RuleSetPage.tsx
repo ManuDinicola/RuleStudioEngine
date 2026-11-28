@@ -2,7 +2,7 @@ import { HistoryIcon } from 'lucide-react';
 import { lazy, Suspense, useMemo } from 'react';
 import { Link, useParams } from 'react-router';
 import { toFormula } from '@/canvas/formula';
-import { autoLayout, needsLayout } from '@/canvas/layout';
+import { positioned } from '@/canvas/layout';
 import { useCatalog } from '@/catalog/queries';
 import { Formula } from '@/components/Formula';
 import { Loading } from '@/components/Loading';
@@ -29,10 +29,7 @@ export function RuleSetPage() {
     const ruleSet = useRuleSet(id);
     const draft = useDraft(id);
     const stored = draft.data?.graph;
-    const graph = useMemo(
-        () => (stored && needsLayout(stored) ? autoLayout(stored) : stored),
-        [stored],
-    );
+    const graph = useMemo(() => stored && positioned(stored), [stored]);
     const { catalog, error: catalogError } = useCatalog(stored);
     const error = ruleSet.error ?? draft.error;
     const { canEdit } = useMe();
@@ -66,7 +63,10 @@ export function RuleSetPage() {
                     <Suspense fallback={<Loading />}>
                         <Editor
                             key={id}
+                            ruleSetId={id}
                             initialGraph={graph}
+                            initialEtag={draft.data.etag}
+                            draftExists={draft.data.exists}
                             title={ruleSet.data.name}
                             status={<DraftStatus ruleSet={ruleSet.data} draft={draft.data} />}
                         />
