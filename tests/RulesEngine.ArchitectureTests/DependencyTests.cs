@@ -12,6 +12,10 @@ public sealed class DependencyTests
     [InlineData("RulesEngine.Rules", "RulesEngine.Domain")]
     [InlineData("RulesEngine.Infrastructure", "RulesEngine.Application,RulesEngine.Domain")]
     [InlineData("RulesEngine.Api", "RulesEngine.Application,RulesEngine.Infrastructure,RulesEngine.Rules")]
+    [InlineData("RuleStudio.Domain", "")]
+    [InlineData("RuleStudio.Application", "RuleStudio.Domain")]
+    [InlineData("RuleStudio.Infrastructure", "RuleStudio.Application,RuleStudio.Domain")]
+    [InlineData("RuleStudio.Api", "RuleStudio.Application,RuleStudio.Infrastructure")]
     public void Project_references_match_the_spec(string project, string expected)
     {
         var actual = LoadProject(project)
@@ -22,10 +26,28 @@ public sealed class DependencyTests
         Assert.Equal(expected.Split(',', StringSplitOptions.RemoveEmptyEntries), actual);
     }
 
+    // Studio and the engine are separate applications: they only talk over HTTP and the database.
     [Fact]
-    public void Domain_has_no_package_references()
+    public void Studio_projects_do_not_reference_engine_projects()
     {
-        var domain = LoadProject("RulesEngine.Domain");
+        var projects = Directory.EnumerateDirectories(Path.Combine(RepositoryRoot(), "src"), "RuleStudio.*")
+            .SelectMany(directory => Directory.EnumerateFiles(directory, "*.csproj"))
+            .ToList();
+
+        // Guards against the test passing because it found nothing.
+        Assert.True(projects.Count >= 4, $"Found only {projects.Count} Rule Studio projects.");
+        Assert.All(projects, project => Assert.DoesNotContain(
+            XDocument.Load(project).Descendants()
+                .Where(element => element.Name.LocalName is "ProjectReference" or "PackageReference" or "Reference"),
+            reference => reference.Attribute("Include")!.Value.Contains("RulesEngine.", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData("RulesEngine.Domain")]
+    [InlineData("RuleStudio.Domain")]
+    public void Domain_has_no_package_references(string project)
+    {
+        var domain = LoadProject(project);
 
         Assert.Empty(domain.Descendants("PackageReference"));
         Assert.Empty(domain.Descendants("FrameworkReference"));
@@ -44,6 +66,22 @@ public sealed class DependencyTests
             "RulesEngine.Rules",
             "RulesEngine.Infrastructure",
             "RulesEngine.Api");
+
+    // Unlike the engine's domain, Studio's may use System.Text.Json: the canvas graph and the jsonb columns are JSON.
+    [Fact]
+    public void Studio_domain_does_not_depend_on_forbidden_namespaces() =>
+        AssertNoDependency(
+            "RuleStudio.Domain",
+            "Microsoft.AspNetCore",
+            "Microsoft.EntityFrameworkCore",
+            "Npgsql",
+            "System.IO",
+            "System.Net",
+            "System.Data",
+            "RuleStudio.Application",
+            "RuleStudio.Infrastructure",
+            "RuleStudio.Api",
+            "RulesEngine");
 
     [Fact]
     public void Rules_do_not_depend_on_io_namespaces() =>

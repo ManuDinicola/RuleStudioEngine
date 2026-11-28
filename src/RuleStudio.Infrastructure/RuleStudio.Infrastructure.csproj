@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../RuleStudio.Application/RuleStudio.Application.csproj" />
+    <ProjectReference Include="../RuleStudio.Domain/RuleStudio.Domain.csproj" />
+  </ItemGroup>
+</Project>

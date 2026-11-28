@@ -3,6 +3,10 @@
     <Project Path="benchmarks/RulesEngine.Benchmarks/RulesEngine.Benchmarks.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/RuleStudio.Api/RuleStudio.Api.csproj" />
+    <Project Path="src/RuleStudio.Application/RuleStudio.Application.csproj" />
+    <Project Path="src/RuleStudio.Domain/RuleStudio.Domain.csproj" />
+    <Project Path="src/RuleStudio.Infrastructure/RuleStudio.Infrastructure.csproj" />
     <Project Path="src/RulesEngine.Api/RulesEngine.Api.csproj" />
     <Project Path="src/RulesEngine.Application/RulesEngine.Application.csproj" />
     <Project Path="src/RulesEngine.Domain/RulesEngine.Domain.csproj" />
@@ -10,6 +14,9 @@
     <Project Path="src/RulesEngine.Rules/RulesEngine.Rules.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/RuleStudio.Api.Tests/RuleStudio.Api.Tests.csproj" />
+    <Project Path="tests/RuleStudio.Application.Tests/RuleStudio.Application.Tests.csproj" />
+    <Project Path="tests/RuleStudio.Domain.Tests/RuleStudio.Domain.Tests.csproj" />
     <Project Path="tests/RulesEngine.Api.Tests/RulesEngine.Api.Tests.csproj" />
     <Project Path="tests/RulesEngine.ArchitectureTests/RulesEngine.ArchitectureTests.csproj" />
     <Project Path="tests/RulesEngine.Domain.Tests/RulesEngine.Domain.Tests.csproj" />

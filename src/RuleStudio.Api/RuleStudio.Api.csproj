@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <InternalsVisibleTo Include="RuleStudio.Api.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../RuleStudio.Application/RuleStudio.Application.csproj" />
+    <ProjectReference Include="../RuleStudio.Infrastructure/RuleStudio.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
