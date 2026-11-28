@@ -9,6 +9,8 @@ const keyOwners = [
     '[role="dialog"]',
     '[role="alertdialog"]',
     '[role="menu"]',
+    // The checkboxes of the parameter forms are buttons.
+    '[role="checkbox"]',
 ].join(', ');
 
 /** Whether keys typed here belong to the element, such as a text box, a list or a dialog. */

@@ -37,11 +37,13 @@ export function decorate(
     selection: Selection,
     sizes: Sizes,
     greyed: ReadonlySet<string>,
+    names: ReadonlyMap<string, string>,
 ): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
     return {
         nodes: flow.nodes.map((node) => ({
             ...node,
             selected: selection.nodeIds.includes(node.id),
+            ariaLabel: names.get(node.id),
             // The decision cannot be deleted.
             deletable: node.type !== 'decision',
             measured: sizes[node.id],
