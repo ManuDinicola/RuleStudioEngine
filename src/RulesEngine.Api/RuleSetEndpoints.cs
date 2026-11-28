@@ -18,7 +18,8 @@ internal static class RuleSetEndpoints
             .DocumentsIntegerQuery("version")
             .Produces<RuleSetDefinitionDocument>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         api.MapPost("/rulesets/validate", ValidateAsync)
             .DocumentsBody<RuleSetDefinitionDocument>()
@@ -59,8 +60,13 @@ internal static class RuleSetEndpoints
             requested = number;
         }
 
-        return ruleSets.TryGetDefinition(id, requested, out JsonElement definition)
-            ? Results.Ok(definition)
+        if (ruleSets.TryGetDefinition(id, requested, out JsonElement definition))
+        {
+            return Results.Ok(definition);
+        }
+
+        return ruleSets.IsUnavailable(id, requested)
+            ? ApiProblems.RuleSetUnavailable()
             : ApiProblems.RuleSetNotFound();
     }
 

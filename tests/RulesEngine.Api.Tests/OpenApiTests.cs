@@ -33,9 +33,15 @@ public sealed class OpenApiTests
 
         var responses = paths.GetProperty("/api/v1/evaluations").GetProperty("post").GetProperty("responses");
         Assert.Equal(
-            ["200", "400", "401", "403", "404", "413", "415", "422", "500"],
+            ["200", "400", "401", "403", "404", "413", "415", "422", "500", "503"],
             responses.EnumerateObject().Select(status => status.Name).Order(StringComparer.Ordinal));
-        var parameters = paths.GetProperty("/api/v1/rulesets/{id}").GetProperty("get").GetProperty("parameters");
+        var definition = paths.GetProperty("/api/v1/rulesets/{id}").GetProperty("get");
+        Assert.Equal(
+            ["200", "400", "404", "503"],
+            definition.GetProperty("responses").EnumerateObject()
+                .Select(status => status.Name)
+                .Order(StringComparer.Ordinal));
+        var parameters = definition.GetProperty("parameters");
         Assert.Contains(
             parameters.EnumerateArray(), parameter => parameter.GetProperty("name").GetString() == "version");
     }

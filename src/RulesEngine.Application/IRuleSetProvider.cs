@@ -9,8 +9,11 @@ namespace RulesEngine.Application;
 /// </summary>
 public interface IRuleSetProvider
 {
-    /// <summary>Every loaded rule set, sorted by id and then version.</summary>
+    /// <summary>Every loaded rule set, sorted by id and then version. Unavailable versions are not listed.</summary>
     IReadOnlyList<RuleSet> RuleSets { get; }
+
+    /// <summary>Whether the rule sets have been loaded once. Until then the service is not ready.</summary>
+    bool IsLoaded { get; }
 
     /// <summary>
     /// Finds a rule set by its case-sensitive id. Without a version, the highest loaded one is returned.
@@ -21,4 +24,11 @@ public interface IRuleSetProvider
     /// Finds the definition of a rule set as it was written, with the same lookup rules as <see cref="TryGet"/>.
     /// </summary>
     bool TryGetDefinition(string id, int? version, out JsonElement definition);
+
+    /// <summary>
+    /// Whether the lookup of <see cref="TryGet"/> finds a version that exists but cannot be served, because it failed
+    /// validation or because nothing has been loaded yet. Without a version this is about the highest version: a lower
+    /// one is never served in its place.
+    /// </summary>
+    bool IsUnavailable(string id, int? version);
 }
