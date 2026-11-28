@@ -8,7 +8,7 @@ import {
     type OnConnectStart,
 } from '@xyflow/react';
 import { LayoutDashboardIcon, Redo2Icon, Undo2Icon } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import type { CanvasEdge, CanvasNode } from '@/canvas/flow';
 import { toFormula } from '@/canvas/formula';
@@ -20,9 +20,11 @@ import { ProblemAlert } from '@/components/ProblemAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConditionEditorDialog } from '@/conditions/ConditionEditorDialog';
+import { downloadJson } from '@/lib/download';
 import { useMe } from '@/shell/me';
 import { strings } from '@/strings';
 import { useTestCases } from '@/test-cases/useTestCases';
+import { ArchivedNotice } from './ArchivedNotice';
 import { BottomPanel } from './BottomPanel';
 import { decorate, invalidTargets, type Connecting, type Sizes } from './decorate';
 import { LeaveGuard } from './LeaveGuard';
@@ -61,6 +63,10 @@ interface Props {
     title: string;
     /** What the toolbar says about the draft. */
     status: ReactNode;
+    /** Whether someone else archived the rule set while it was being edited. */
+    archived: boolean;
+    /** Told whether the editor holds changes that are not saved. */
+    onUnsaved: (unsaved: boolean) => void;
 }
 
 /**
@@ -97,6 +103,8 @@ function Workspace({
     draftExists,
     title,
     status,
+    archived,
+    onUnsaved,
     store,
 }: Props & { store: EditorStore }) {
     const graph = useStore(store, (state) => state.graph);
@@ -104,6 +112,10 @@ function Workspace({
     const dirty = useStore(store, (state) => state.dirty);
     const canUndo = useStore(store, (state) => state.past.length > 0 || state.dragStart !== null);
     const canRedo = useStore(store, (state) => state.future.length > 0);
+    // Without a list of dependencies, as the caller's function is new each time; the same answer changes nothing.
+    useEffect(() => {
+        onUnsaved(dirty);
+    });
 
     const codeRules = useCodeRules();
     const conditions = useConditionList(graph.contextSchema);
@@ -324,6 +336,13 @@ function Workspace({
                     )}
                 </div>
             </div>
+            {archived && (
+                <ArchivedNotice
+                    onExport={() => {
+                        downloadJson(`${ruleSetId}-graph.json`, store.getState().graph);
+                    }}
+                />
+            )}
             {saving.saveError && (
                 <ProblemAlert title={strings.saving.failed} error={saving.saveError} />
             )}

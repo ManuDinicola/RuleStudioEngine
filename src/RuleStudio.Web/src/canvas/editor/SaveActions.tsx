@@ -73,6 +73,7 @@ export function SaveActions({
             />
             <ConflictDialog
                 open={saving.conflict}
+                unstored={saving.conflictOnNew}
                 onClose={saving.closeConflict}
                 onExport={() => {
                     downloadJson(`${ruleSetId}-graph.json`, store.getState().graph);

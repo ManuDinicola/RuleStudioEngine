@@ -82,7 +82,8 @@ export class StudioApi {
     async draft(id: string): Promise<{ graph: Graph; etag: string }> {
         const answer = await this.get(`/api/v1/rule-sets/${id}/draft`);
         expect(answer.status()).toBe(200);
-        const etag = answer.headers().etag ?? '"new"';
+        const etag = answer.headers().etag ?? '';
+        expect(etag, `ETag of the draft of ${id}`).not.toBe('');
         return { graph: ((await answer.json()) as { graph: Graph }).graph, etag };
     }
 

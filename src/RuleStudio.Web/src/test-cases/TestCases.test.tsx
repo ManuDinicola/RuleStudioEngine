@@ -148,6 +148,46 @@ describe('test cases tab', () => {
         });
     });
 
+    it('keeps a typed context on Escape and on a click beside the dialog', async () => {
+        const { user } = await open();
+        await user.click(press('Add test case'));
+        const dialog = await screen.findByRole('dialog', { name: 'Add test case' });
+        type(await contextBox(), '{"age":41}');
+        await user.keyboard('{Escape}');
+        // Radix listens for a pointer beside the dialog from the next task on.
+        await new Promise((done) => setTimeout(done, 0));
+        fireEvent.pointerDown(document.body);
+        fireEvent.click(document.body);
+        expect(screen.getByRole('dialog', { name: 'Add test case' })).toBeInTheDocument();
+        expect((await contextBox()).value).toBe('{"age":41}');
+        expect(within(dialog).getByText(/Cancel to discard/)).toBeInTheDocument();
+        await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('closes on Escape when nothing was typed', async () => {
+        const { user } = await open();
+        await user.click(press('Edit Adult'));
+        await screen.findByRole('dialog');
+        await user.keyboard('{Escape}');
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('stays open while the case is being saved', async () => {
+        const { user } = await open({
+            own: (request) =>
+                request.method === 'PUT'
+                    ? (new Promise<Response>(() => undefined) as unknown as Response)
+                    : undefined,
+        });
+        await user.click(press('Edit Child'));
+        await user.click(press('Save test case'));
+        await user.keyboard('{Escape}');
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(press('Cancel')).toBeDisabled();
+        expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    });
+
     it('does not send a context that is not a JSON object', async () => {
         const { user, sent } = await open();
         await user.click(press('Edit Adult'));

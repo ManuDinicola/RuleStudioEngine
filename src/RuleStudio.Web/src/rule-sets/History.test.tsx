@@ -179,7 +179,7 @@ describe('the history actions', () => {
         const { user, sent, router } = await open({
             handle: (_, asked) => {
                 if (asked === `${base}/draft`) {
-                    return draftAnswer(pair('and'), '"new"');
+                    return draftAnswer(pair('and'), '"new-2-2"');
                 }
                 return asked === path ? draftAnswer(pair('and'), '"7"') : undefined;
             },
@@ -188,7 +188,7 @@ describe('the history actions', () => {
         await waitFor(() => {
             expect(router.state.location.pathname).toBe('/rule-sets/loan');
         });
-        expect(sent('POST', path)[0]?.headers.get('If-Match')).toBe('"new"');
+        expect(sent('POST', path)[0]?.headers.get('If-Match')).toBe('"new-2-2"');
     });
 
     it('ask before a restore replaces a draft', async () => {

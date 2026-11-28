@@ -121,6 +121,20 @@ describe('conditions library', () => {
 });
 
 describe('condition editor', () => {
+    it('keeps what was typed on Escape, and closes on Cancel', async () => {
+        serveLibrary();
+        const { user, dialog } = await openNew();
+        await user.type(within(dialog).getByLabelText('Name'), 'Old enough');
+        await user.keyboard('{Escape}');
+        expect(screen.getByRole('dialog', { name: 'New condition' })).toBeInTheDocument();
+        expect(within(dialog).getByLabelText('Name')).toHaveValue('Old enough');
+        expect(within(dialog).getByText(/Cancel to discard/)).toBeInTheDocument();
+        await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+        await waitFor(() => {
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        });
+    });
+
     it('offers only the number operators for applicant.age and previews the sentence', async () => {
         serveLibrary();
         const { user, dialog } = await openNew();

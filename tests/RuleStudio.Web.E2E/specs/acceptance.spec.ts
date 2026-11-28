@@ -534,6 +534,42 @@ test('Two users edit the same draft: the second save gets 409 and the UI offers 
     ).toEqual(['or']);
 });
 
+// The same criterion when there is no stored draft: a publish or a retirement meanwhile is a conflict too.
+test('A first save after someone else published is refused, and Reload shows what was published.', async ({
+    openAs,
+    api,
+    guard,
+    unique,
+}) => {
+    const id = `new-etag-${unique}`;
+    guard.expectStatus(409, /\/draft$/);
+    await api.createRuleSet(id);
+    await api.addTestCase(id, 'seventy', aged(70), true);
+    await api.saveDraft(id, ageGraph(18));
+    await api.publish(id);
+
+    const page = await openAs('alice', roles.editor);
+    await openRuleSet(page, id);
+    await api.saveDraft(id, ageGraph(19));
+    await api.publish(id);
+
+    await page.getByRole('button', { name: 'Add XOR gate' }).click();
+    const answered = page.waitForResponse(
+        (response) => response.request().method() === 'PUT' && /\/draft$/.test(response.url()),
+    );
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const answer = await answered;
+    expect(answer.status()).toBe(409);
+    expect(answer.headers()['cache-control']).toBe('no-store');
+
+    const box = dialog(page, 'This rule set changed while you were editing');
+    await expect(box.getByRole('button', { name: 'Export my graph' })).toBeVisible();
+    await box.getByRole('button', { name: 'Reload' }).click();
+    await expect(box).toBeHidden();
+    await expect(nodeNamed(page, 'XOR')).toHaveCount(0);
+    await expect(page.getByText('Active version v2, no draft')).toBeVisible();
+});
+
 test('A Viewer sees everything read-only; write endpoints return 403 for them.', async ({
     openAs,
     api,

@@ -19,7 +19,8 @@ export function draftAnswer(draft: Graph, etag: string): Response {
         basedOnVersion: null,
         updatedAt: null,
         updatedBy: null,
-        exists: etag !== '"new"',
+        // The tag of a draft that is not stored names the versions it starts from.
+        exists: !etag.startsWith('"new'),
     });
     response.headers.set('ETag', etag);
     return response;

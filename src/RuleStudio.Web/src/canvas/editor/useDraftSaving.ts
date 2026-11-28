@@ -10,8 +10,11 @@ import type { EditorStore } from './store';
 export const isStale = (error: unknown) =>
     error instanceof ApiError && error.type === 'draft-conflict';
 
-/** The entity tag of a draft the host does not store yet. */
-const newDraft = '"new"';
+/**
+ * Whether the entity tag is one of a draft the host does not store yet. Such a tag also names the versions the draft
+ * starts from ("new-3-2"), so that a save after a publish or a retirement is a conflict.
+ */
+const isUnstored = (etag: string) => etag.startsWith('"new');
 
 /**
  * Saving, discarding and reloading the draft of one editor. The entity tag is the one of the graph the editor holds:
@@ -29,6 +32,8 @@ export function useDraftSaving(
     const etag = useRef(initialEtag);
     const busy = useRef(false);
     const [conflict, setConflict] = useState(false);
+    /** Whether the save that was refused was of a draft that was not stored. */
+    const [conflictOnNew, setConflictOnNew] = useState(false);
     const { queryKey } = draftQuery(ruleSetId);
 
     /** Shows the draft's new state around the editor: its header and the list of rule sets. */
@@ -49,6 +54,12 @@ export function useDraftSaving(
         onReloaded();
     }
 
+    /** Opens the dialog of a refused save or discard. */
+    function showConflict() {
+        setConflictOnNew(isUnstored(etag.current));
+        setConflict(true);
+    }
+
     const save = useMutation({
         mutationFn: async (graph: Graph) =>
             readDraft(
@@ -64,7 +75,7 @@ export function useDraftSaving(
         },
         onError: (error) => {
             if (isStale(error)) {
-                setConflict(true);
+                showConflict();
             }
         },
         onSettled: () => {
@@ -99,13 +110,13 @@ export function useDraftSaving(
         },
         onError: (error) => {
             if (isStale(error)) {
-                setConflict(true);
+                showConflict();
             }
         },
     });
 
     /** Whether publishing has to save first: there are changes, or the host has no stored draft. */
-    const needsSave = () => store.getState().dirty || etag.current === newDraft;
+    const needsSave = () => store.getState().dirty || isUnstored(etag.current);
 
     /** Saves if needed, and gives the entity tag of the stored draft, which is then what the canvas shows. */
     async function storeForPublish(): Promise<string> {
@@ -132,6 +143,7 @@ export function useDraftSaving(
         /** Why the last save failed, unless the conflict dialog says so. */
         saveError: isStale(save.error) ? null : save.error,
         conflict,
+        conflictOnNew,
         closeConflict: () => {
             setConflict(false);
             reload.reset();

@@ -62,6 +62,9 @@ export function ConditionEditorDialog({
     const me = useMe();
     const detail = useCondition(mode === 'edit' ? conditionId : undefined);
     const [pending, setPending] = useState(false);
+    const [edited, setEdited] = useState(false);
+    /** Whether Escape was pressed on something typed, which it does not discard. */
+    const [kept, setKept] = useState(false);
     // The dialog has no trigger of its own, so it remembers where the focus goes back to.
     const [opener] = useState(() => document.activeElement);
     // Taken once: a later answer must not replace what is being typed.
@@ -85,6 +88,13 @@ export function ConditionEditorDialog({
                 // A click beside the dialog must not throw away what was typed.
                 onInteractOutside={(event) => {
                     event.preventDefault();
+                }}
+                // Nor may Escape.
+                onEscapeKeyDown={(event) => {
+                    if (edited) {
+                        event.preventDefault();
+                        setKept(true);
+                    }
                 }}
                 onCloseAutoFocus={(event) => {
                     if (opener instanceof HTMLElement && opener.isConnected) {
@@ -114,6 +124,7 @@ export function ConditionEditorDialog({
                         schemaFixed={mode === 'edit' || contextSchema !== undefined}
                         readOnly={readOnly}
                         onPending={setPending}
+                        onEdited={setEdited}
                         onSaved={(id, version) => {
                             onSaved?.(id, version);
                             onClose();
@@ -121,6 +132,9 @@ export function ConditionEditorDialog({
                         onCancel={onClose}
                     />
                 )}
+                <p role="status" className="text-sm text-muted-foreground empty:hidden">
+                    {kept && edited ? strings.common.keptOpen : ''}
+                </p>
             </DialogContent>
         </Dialog>
     );

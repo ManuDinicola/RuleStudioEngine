@@ -63,6 +63,39 @@ public sealed class ValidateTests(StudioDatabaseServer server)
     }
 
     [Fact]
+    public async Task A_problem_of_a_node_in_the_connected_tree_does_not_name_its_place_in_the_expression()
+    {
+        await using var host = await HostAsync(server);
+        using var viewer = await host.ViewerAsync();
+        var graph = SpecGraph();
+        graph = graph with
+        {
+            // Two gates deep, and one with parameters that do not fit.
+            Nodes =
+            [
+                .. graph.Nodes.Select(node => node.Id switch
+                {
+                    "n-guarantor" => node with { Rule = "loan.no-such-rule" },
+                    "n-country" => node with { Parameters = null },
+                    _ => node,
+                }),
+            ],
+        };
+
+        var answer = await PostOkAsync(viewer, Validate, Entities.Text(graph));
+
+        var summaries = Summaries(answer);
+        Assert.Contains("rule-unknown/error/n-guarantor", summaries);
+        Assert.Contains("parameters-invalid/error/n-country", summaries);
+        var messages = answer.GetProperty("problems").EnumerateArray()
+            .Select(problem => problem.GetProperty("message").GetString()!)
+            .ToList();
+        Assert.DoesNotContain(messages, message => message.Contains("expression", StringComparison.Ordinal));
+        Assert.DoesNotContain(messages, message => message.Contains("children[", StringComparison.Ordinal));
+        Assert.DoesNotContain(messages, message => message.Length == 0 || message[0] is ':' or '.' or ' ');
+    }
+
+    [Fact]
     public async Task With_structural_errors_each_leaf_is_still_checked()
     {
         await using var host = await HostAsync(server);

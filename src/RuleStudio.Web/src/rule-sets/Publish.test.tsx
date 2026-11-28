@@ -110,21 +110,36 @@ describe('publishing', () => {
         const { user, sent } = await open((request, path) => {
             if (path === draftPath) {
                 stored ||= request.method === 'PUT';
-                return draftAnswer(graph([]), stored ? '"2"' : '"new"');
+                return draftAnswer(graph([]), stored ? '"2"' : '"new-1-1"');
             }
             return path === publishPath ? json(201, { version: 2 }) : undefined;
         });
         const dialog = await openDialog(user);
         await publish(user, dialog, 'Save and publish');
         await within(dialog).findByText('Published as v2.');
-        expect(sent('PUT', draftPath)[0]?.headers.get('If-Match')).toBe('"new"');
+        expect(sent('PUT', draftPath)[0]?.headers.get('If-Match')).toBe('"new-1-1"');
     });
 
-    it('warns that saving makes you the last editor under four eyes', async () => {
-        const { user } = await open(undefined, { ...publisher, fourEyes: true });
+    it('does not save and publish under four eyes, which could only be refused', async () => {
+        const { user, sent } = await open(undefined, { ...publisher, fourEyes: true });
         await addGate(user);
         const dialog = await openDialog(user);
         expect(within(dialog).getByText(/another Publisher/)).toBeInTheDocument();
+        expect(within(dialog).getByText(/undo or discard/i)).toBeInTheDocument();
+        const comment = within(dialog).getByRole('textbox', { name: 'Comment' });
+        await user.type(comment, 'New limits');
+        expect(within(dialog).getByRole('button', { name: 'Save and publish' })).toBeDisabled();
+        fireEvent.submit(comment.closest('form') ?? document.body);
+        expect(sent('PUT', draftPath)).toHaveLength(0);
+        expect(sent('POST', publishPath)).toHaveLength(0);
+        expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    });
+
+    it('publishes the stored draft under four eyes when nothing has to be saved', async () => {
+        const { user } = await open(undefined, { ...publisher, fourEyes: true });
+        const dialog = await openDialog(user);
+        await user.type(within(dialog).getByRole('textbox', { name: 'Comment' }), 'New limits');
+        expect(within(dialog).getByRole('button', { name: 'Publish' })).toBeEnabled();
     });
 
     it('shows the problems of a refused graph', async () => {

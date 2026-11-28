@@ -2,12 +2,13 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Graph } from '@/canvas/types';
+import * as downloads from '@/lib/download';
 import { renderApp } from '@/test/app';
 import { stubCanvas } from '@/test/canvas';
 import { draftAnswer, serveEditor } from '@/test/editor';
 import { gate, graph, rule } from '@/test/graph';
 import { json } from '@/test/server';
-import { editor } from '@/test/studio';
+import { editor, ruleSet } from '@/test/studio';
 
 const validatePath = '/api/v1/rule-sets/loan/draft/validate';
 const draftPath = '/api/v1/rule-sets/loan/draft';
@@ -16,12 +17,12 @@ type Handle = Parameters<typeof serveEditor>[3];
 
 async function open(handle?: Handle, draft?: Graph) {
     const requests = serveEditor(editor, false, draft, handle);
-    const { router } = renderApp('/rule-sets/loan');
+    const { router, queryClient } = renderApp('/rule-sets/loan');
     const palette = await screen.findByRole('complementary', { name: 'Palette' });
     await within(palette).findByRole('button', { name: 'Add Has guarantor' });
     const sent = (method: string, path: string) =>
         requests.filter((r) => r.method === method && new URL(r.url).pathname === path);
-    return { router, sent, user: userEvent.setup() };
+    return { router, queryClient, sent, user: userEvent.setup() };
 }
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -266,6 +267,43 @@ describe('saving', () => {
         expect(sent('PUT', draftPath)[1]?.headers.get('If-Match')).toBe('"7"');
     });
 
+    it('treats a first save refused after a publish as a conflict, and reloads', async () => {
+        let published = false;
+        const { user, sent } = await open((request, path) => {
+            if (path !== draftPath) {
+                return undefined;
+            }
+            if (request.method === 'PUT') {
+                if (request.headers.get('If-Match') === '"new-1-1"') {
+                    published = true;
+                    return json(409, { type: 'draft-conflict', title: 'Draft conflict' });
+                }
+                return draftAnswer(graph([gate('n-9', 'or')]), '"3"');
+            }
+            return published
+                ? draftAnswer(twoRules, '"new-2-2"')
+                : draftAnswer(graph([]), '"new-1-1"');
+        });
+        await user.click(button('Add AND gate'));
+        await user.click(button('Save'));
+        const dialog = await screen.findByRole('dialog', {
+            name: 'This rule set changed while you were editing',
+        });
+        expect(within(dialog).getByText(/published or retired a version/)).toBeInTheDocument();
+        expect(within(dialog).getByRole('button', { name: 'Export my graph' })).toBeEnabled();
+        await user.click(within(dialog).getByRole('button', { name: 'Reload' }));
+        await waitFor(() => {
+            expect(nodes()).toHaveLength(4);
+        });
+        await noUnsaved();
+        await user.click(button('Add OR gate'));
+        await user.click(button('Save'));
+        await waitFor(() => {
+            expect(sent('PUT', draftPath)).toHaveLength(2);
+        });
+        expect(sent('PUT', draftPath)[1]?.headers.get('If-Match')).toBe('"new-2-2"');
+    });
+
     it('discards the draft after asking', async () => {
         let discarded = false;
         const { user, sent } = await open((request, path) => {
@@ -276,7 +314,7 @@ describe('saving', () => {
                 discarded = true;
                 return new Response(null, { status: 204 });
             }
-            return discarded ? draftAnswer(graph([]), '"new"') : undefined;
+            return discarded ? draftAnswer(graph([]), '"new-0-0"') : undefined;
         }, twoRules);
         await user.click(button('Discard draft'));
         await user.click(
@@ -329,6 +367,55 @@ describe('leaving with unsaved changes', () => {
         await waitFor(() => {
             expect(router.state.location.pathname).toBe('/code-rules');
         });
+    });
+});
+
+describe('a rule set that someone else archives', () => {
+    async function openThenArchive(edit: boolean) {
+        let archived = false;
+        const opened = await open((_, path) =>
+            path === '/api/v1/rule-sets/loan'
+                ? json(200, { ...ruleSet('loan', { name: 'Loan', archived }), versions: [] })
+                : undefined,
+        );
+        if (edit) {
+            await opened.user.click(button('Add AND gate'));
+        }
+        archived = true;
+        // As a read in the background does.
+        await act(() =>
+            opened.queryClient.invalidateQueries({ queryKey: ['rule-sets', 'loan'], exact: true }),
+        );
+        return opened;
+    }
+
+    const palette = () => screen.queryByRole('complementary', { name: 'Palette' });
+
+    it('keeps the editor with unsaved changes, says so and offers them as a file', async () => {
+        const download = vi.spyOn(downloads, 'downloadJson').mockImplementation(() => undefined);
+        const { user } = await openThenArchive(true);
+        const notice = await screen.findByRole('alert');
+        expect(notice).toHaveTextContent('This rule set was archived');
+        expect(nodes()).toHaveLength(2);
+        expect(palette()).toBeInTheDocument();
+        await user.click(within(notice).getByRole('button', { name: 'Export my graph' }));
+        expect(download).toHaveBeenCalledWith('loan-graph.json', expect.anything());
+        expect((download.mock.calls[0]?.[1] as Graph).nodes).toHaveLength(2);
+
+        // With nothing left to lose, it is shown as an archived rule set is.
+        await user.click(button('Undo'));
+        await waitFor(() => {
+            expect(palette()).not.toBeInTheDocument();
+        });
+        download.mockRestore();
+    });
+
+    it('shows it read-only when there is nothing to lose', async () => {
+        await openThenArchive(false);
+        await waitFor(() => {
+            expect(palette()).not.toBeInTheDocument();
+        });
+        expect(screen.getByText('Archived')).toBeInTheDocument();
     });
 });
 

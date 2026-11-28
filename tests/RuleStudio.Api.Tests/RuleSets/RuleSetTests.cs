@@ -235,7 +235,7 @@ public sealed class RuleSetTests(StudioDatabaseServer server)
             Assert.Equal(RuleSetError.Invalid, (await service.DiscardDraftAsync(id, null, Ct)).Error);
             Assert.Equal(
                 RuleSetError.Invalid,
-                (await service.SaveDraftAsync(id, CanvasGraph.Empty(Schema), RuleSetService.NewETag, Ct)).Error);
+                (await service.SaveDraftAsync(id, CanvasGraph.Empty(Schema), "\"new-0-0\"", Ct)).Error);
         }
     }
 

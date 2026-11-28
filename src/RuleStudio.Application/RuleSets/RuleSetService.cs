@@ -23,9 +23,6 @@ public sealed class RuleSetService(
     /// <summary>The longest search text.</summary>
     public const int MaxSearchLength = 200;
 
-    /// <summary>The entity tag of a draft that is not stored yet.</summary>
-    public const string NewETag = "\"new\"";
-
     private static readonly JsonElement Deleted = JsonElement.Parse("""{ "deleted": true }""");
 
     /// <summary>The rule sets that match the filter.</summary>
@@ -155,9 +152,18 @@ public sealed class RuleSetService(
             return Success(Stored(draft));
         }
 
-        var active = await store.FindActiveVersionAsync(id, ct).ConfigureAwait(false);
+        // The tag and the graph come from this one read of the versions. A version's graph never changes.
+        var versions = await store.GetVersionsAsync(id, ct).ConfigureAwait(false);
+        var active = ActiveVersion(versions) is { } number
+            ? await store.FindVersionAsync(id, number, ct).ConfigureAwait(false)
+            : null;
         return Success(new DraftState(
-            active?.Graph ?? CanvasGraph.Empty(ruleSet.ContextSchema), active?.Version, null, null, false, NewETag));
+            active?.Graph ?? CanvasGraph.Empty(ruleSet.ContextSchema),
+            active?.Version,
+            null,
+            null,
+            false,
+            NewETag(versions)));
     }
 
     /// <summary>
@@ -197,19 +203,21 @@ public sealed class RuleSetService(
         }
 
         var draft = await store.FindDraftAsync(id, ct).ConfigureAwait(false);
-        if (ifMatch != (draft is null ? NewETag : ETag(draft)))
+
+        // Without a draft, the versions say what the caller started from. They cannot change under the lock.
+        var versions = draft is null ? await store.GetVersionsAsync(id, ct).ConfigureAwait(false) : [];
+        if (ifMatch != (draft is null ? NewETag(versions) : ETag(draft)))
         {
             return Refused<DraftState>(RuleSetError.DraftConflict);
         }
 
         if (draft is null)
         {
-            var active = await store.FindActiveVersionAsync(id, ct).ConfigureAwait(false);
             draft = new RuleSetDraft
             {
                 RuleSetId = id,
                 Graph = graph,
-                BasedOnVersion = active?.Version,
+                BasedOnVersion = ActiveVersion(versions),
                 UpdatedAt = Now(),
                 UpdatedBy = user.Name,
             };
@@ -288,6 +296,16 @@ public sealed class RuleSetService(
 
     internal static string ETag(RuleSetDraft draft) =>
         string.Create(CultureInfo.InvariantCulture, $"\"{draft.Version}\"");
+
+    // The entity tag of a draft that is not stored: the highest version, retired ones included, and the active one, or
+    // 0 for none. A publish raises the first and a retirement of the active version changes the second, so a tag read
+    // before either no longer matches. The versions come newest first.
+    internal static string NewETag(IReadOnlyList<RuleSetVersionSummary> versions) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"\"new-{(versions.Count == 0 ? 0 : versions[0].Version)}-{ActiveVersion(versions) ?? 0}\"");
+
+    private static int? ActiveVersion(IReadOnlyList<RuleSetVersionSummary> versions) =>
+        versions.FirstOrDefault(version => version.Status == RuleSetVersionStatus.Published)?.Version;
 
     internal static DraftState Stored(RuleSetDraft draft) =>
         new(draft.Graph, draft.BasedOnVersion, draft.UpdatedAt, draft.UpdatedBy, true, ETag(draft));

@@ -12,5 +12,5 @@ export function renderApp(path = '/') {
     queryClient.setDefaultOptions({ queries: { retry: false } });
     const router = createMemoryRouter(routes, { initialEntries: [path] });
     render(<App queryClient={queryClient} router={router} />);
-    return { router, redirect };
+    return { router, redirect, queryClient };
 }

@@ -36,23 +36,42 @@ internal sealed class PostgresRuleSetLoader(
         foreach (var row in rows)
         {
             var errors = new List<ValidationError>();
-            var document = RuleSetDocumentReader.Read(Definition(row), reader, errors);
-            var root = document is null ? null : validator.ValidateContent(document, limits, errors);
-
-            if (errors.Count > 0)
+            try
             {
-                invalid.Add(new InvalidRuleSetVersion(row.Id, row.Version, errors));
-                continue;
+                if (Check(row, limits, errors) is { } loaded)
+                {
+                    ruleSets.Add(loaded);
+                    continue;
+                }
+            }
+            catch (Exception exception)
+            {
+                // A rule author's code runs during the check and may throw anything. That must not fail the load of
+                // the other versions. A message can quote the row's values, so only the type is reported.
+                errors = [new ValidationError("", $"the check threw {exception.GetType().FullName}")];
             }
 
-            // With no problem reported, the document and its tree are complete.
-            var ruleSet = new RuleSet(
-                row.Id, row.Version, document!.Description, document.Mode, root!, document.ContextSchema!);
-            ruleSets.Add(new LoadedRuleSet(ruleSet, document.Json));
+            invalid.Add(new InvalidRuleSetVersion(row.Id, row.Version, errors));
         }
 
         return new PostgresRuleSetLoad(
             new RuleSetSnapshot(ruleSets, invalid.Select(version => (version.Id, version.Version))), invalid);
+    }
+
+    /// <summary>The version, or null when problems were added to <paramref name="errors"/>.</summary>
+    private LoadedRuleSet? Check(PostgresRuleSetRow row, ExpressionLimits limits, List<ValidationError> errors)
+    {
+        var document = RuleSetDocumentReader.Read(Definition(row), reader, errors);
+        var root = document is null ? null : validator.ValidateContent(document, limits, errors);
+        if (errors.Count > 0)
+        {
+            return null;
+        }
+
+        // With no problem reported, the document and its tree are complete.
+        var ruleSet = new RuleSet(
+            row.Id, row.Version, document!.Description, document.Mode, root!, document.ContextSchema!);
+        return new LoadedRuleSet(ruleSet, document.Json);
     }
 
     private async Task<List<PostgresRuleSetRow>> ReadAsync(CancellationToken ct)
