@@ -296,7 +296,9 @@ function video() {
         filters.push(`[${previous}][p${index}]xfade=transition=fade:duration=${FADE}:offset=${starts[index].toFixed(3)}[x${index}]`);
         previous = `x${index}`;
     }
-    filters.push(`[${previous}]fade=t=in:d=0.6,fade=t=out:st=${(total - 0.8).toFixed(3)}:d=0.8[v]`);
+    filters.push(`[${previous}]fade=t=in:d=0.6,fade=t=out:st=${(total - 0.8).toFixed(3)}:d=0.8,`
+        // xfade works only in 4:4:4; Windows and most players need 4:2:0.
+        + 'format=yuv420p[v]');
     narration.forEach((entry, index) => {
         args.push('-i', `audio/${entry.id}.wav`);
         filters.push(`[${narration.length + index}:a]adelay=${Math.round((starts[index] + LEAD) * 1000)}:all=1[a${index}]`);
@@ -329,7 +331,7 @@ function video() {
     const target = join(out, 'rule-studio-presentation.mp4');
     ffmpeg([...args, '-i', 'subtitles.srt',
         '-/filter_complex', 'filters.txt', '-map', '[v]', '-map', '[a]', '-map', `${narration.length * 2}:s`,
-        '-c:v', 'libx264', '-preset', 'slow', '-tune', 'stillimage', '-crf', '24', '-r', '25',
+        '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-tune', 'stillimage', '-crf', '24', '-r', '25',
         '-c:a', 'aac', '-b:a', '96k', '-ac', '1', '-c:s', 'mov_text', '-metadata:s:s:0', 'language=eng',
         '-t', total.toFixed(3), '-map_metadata', '-1', '-movflags', '+faststart', target]);
     console.log(`${pathToFileURL(target).pathname}: ${total.toFixed(0)} s`);
