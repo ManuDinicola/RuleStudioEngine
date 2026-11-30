@@ -37,6 +37,11 @@ internal static class EngineAuthentication
                     _ => NamesOneTenant(configuration[$"{EntraSection}:TenantId"]),
                     $"{EntraSection}:TenantId must be the tenant's GUID or a verified domain name. Shared values such "
                     + "as 'common', 'organizations' and 'consumers' would let other tenants in.")
+                // An authority would be used instead of the one made from Instance and TenantId, past the check above.
+                .Validate(
+                    _ => string.IsNullOrWhiteSpace(configuration[$"{EntraSection}:Authority"]),
+                    $"{EntraSection}:Authority must not be set: it could let other tenants in. Set "
+                    + $"{EntraSection}:Instance and {EntraSection}:TenantId.")
                 .ValidateOnStart();
         }
 

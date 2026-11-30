@@ -347,7 +347,8 @@ application (client-credentials) token with the role in its `roles` claim. A del
 
 In that app registration, define the app role `RulesEngine.Studio` with applications as its allowed member type, and
 set the access token version to 2. Grant the role to the identity of each calling application, which then requests a
-client-credentials token for the scope `<engine client id>/.default` (or `<engine App ID URI>/.default`). These
+client-credentials token for the scope `<engine client id>/.default` (or `<engine App ID URI>/.default`).
+`AzureAd:Authority` must not be set: it would replace the tenant's own, so it stops startup. These
 steps have not been tried against a tenant: the tests use locally signed tokens. A `ClientId` without the other
 settings stops startup.
 

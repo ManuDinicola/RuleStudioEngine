@@ -227,6 +227,19 @@ public sealed class AuthTests
         Assert.Equal(HttpStatusCode.OK, (await api.GetAsync("/health/ready")).Status);
     }
 
+    // It would be used instead of the authority made from Instance and TenantId, past the check of the tenant.
+    [Fact]
+    public void An_authority_setting_stops_startup()
+    {
+        using var api = EntraApi("11111111-1111-1111-1111-111111111111")
+            .WithHostSetting("AzureAd:Authority", "https://login.microsoftonline.com/common/v2.0");
+
+        var thrown = Record.Exception(() => api.StartClient());
+
+        Assert.NotNull(thrown);
+        Assert.Contains("AzureAd:Authority", thrown.ToString(), StringComparison.Ordinal);
+    }
+
     private static TestApi EntraApi(string tenant) =>
         new TestApi { Authorization = null }
             .WithHostSetting("AzureAd:Instance", "https://login.microsoftonline.com/")
