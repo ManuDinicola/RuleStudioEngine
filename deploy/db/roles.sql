@@ -1,7 +1,7 @@
 -- The database roles of Rule Studio (SPEC 2 section 9).
 --
 --   rules_migrator  owns schema rules; only the migration bundle connects as it
---   rules_studio    select, insert, update, delete on the tables of rules
+--   rules_studio    select, insert, update, delete on the tables of rules; select, insert only on audit_event
 --   rules_engine    select on rule_set and rule_set_version only
 --
 -- Run it as an administrator (the postgres superuser), connected to the rules database, BEFORE the migration bundle
@@ -82,6 +82,11 @@ grant select, insert, update, delete on all tables in schema rules to rules_stud
 
 do $$
 begin
+  -- What happened cannot be changed afterwards: Studio only adds to the audit log.
+  if to_regclass('rules.audit_event') is not null then
+    revoke update, delete on rules.audit_event from rules_studio;
+  end if;
+
   -- The history of the migrations belongs to the migrator alone.
   if to_regclass('rules.__ef_migrations_history') is not null then
     revoke all on rules.__ef_migrations_history from rules_studio;

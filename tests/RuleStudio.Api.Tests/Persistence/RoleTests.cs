@@ -12,6 +12,9 @@ public sealed class RoleTests(StudioDatabaseServer server)
 
     private static readonly string[] CrudPrivileges = ["SELECT", "INSERT", "UPDATE", "DELETE"];
 
+    // What happened cannot be changed afterwards.
+    private static readonly string[] AuditPrivileges = ["SELECT", "INSERT"];
+
     private const string Privileges = """
         select r.role, t.tablename, p.privilege
         from pg_tables t
@@ -98,7 +101,7 @@ public sealed class RoleTests(StudioDatabaseServer server)
     }
 
     private static IEnumerable<string> ExpectedPrivileges() => Tables
-        .SelectMany(table => CrudPrivileges
+        .SelectMany(table => (table == "audit_event" ? AuditPrivileges : CrudPrivileges)
             .Select(privilege => $"rules_studio|{table}|{privilege}"))
         .Append("rules_engine|rule_set|SELECT")
         .Append("rules_engine|rule_set_version|SELECT")
@@ -120,7 +123,7 @@ public sealed class RoleTests(StudioDatabaseServer server)
         await using var database = await server.CreateDatabaseAsync();
         await database.ExecuteAsAdminAsync("""
             grant select on rules.rule_set_draft to rules_engine;
-            grant truncate on rules.audit_event to rules_studio;
+            grant truncate, update, delete on rules.audit_event to rules_studio;
             """);
 
         await server.ApplyRolesAsync(database);
@@ -162,6 +165,8 @@ public sealed class RoleTests(StudioDatabaseServer server)
     [InlineData(StudioDatabase.Engine, "select * from rules.audit_event")]
     [InlineData(StudioDatabase.Engine, "select * from rules.test_case")]
     [InlineData(StudioDatabase.Engine, "delete from rules.rule_set_version")]
+    [InlineData(StudioDatabase.Studio, "update rules.audit_event set actor = 'nobody'")]
+    [InlineData(StudioDatabase.Studio, "delete from rules.audit_event")]
     [InlineData(StudioDatabase.Studio, "create table rules.other (id int)")]
     [InlineData(StudioDatabase.Studio, "alter table rules.rule_set add column other int")]
     [InlineData(StudioDatabase.Studio, "select * from rules.__ef_migrations_history")]

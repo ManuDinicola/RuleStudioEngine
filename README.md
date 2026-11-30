@@ -508,7 +508,7 @@ One database holds schema `rules`. `deploy/db/roles.sql` creates these roles, wi
 | Role | Used by | Rights |
 |---|---|---|
 | `rules_migrator` | The migration bundle only | Owns schema `rules` |
-| `rules_studio` | Studio | `select`, `insert`, `update`, `delete` on the tables of `rules` (not the migration history) |
+| `rules_studio` | Studio | `select`, `insert`, `update`, `delete` on the tables of `rules` (not the migration history); only `select`, `insert` on `audit_event` |
 | `rules_engine` | The engine | `select` on `rules.rule_set` and `rules.rule_set_version` only |
 
 Each may connect to the database. The engine also needs `RulesEngine__RuleSetSource=Postgres`,
