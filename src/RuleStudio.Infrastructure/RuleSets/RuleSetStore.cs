@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using RuleStudio.Application.Ports;
 using RuleStudio.Application.RuleSets;
 using RuleStudio.Domain;
 using RuleStudio.Infrastructure.Persistence;

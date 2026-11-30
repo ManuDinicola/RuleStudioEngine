@@ -2,8 +2,11 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using RulesEngine.Application;
+using RulesEngine.Application.Evaluation;
+using RulesEngine.Application.Ports.Driven;
+using RulesEngine.Application.Validation;
 using RulesEngine.Domain;
+using RulesEngine.Infrastructure.Configuration;
 using RulesEngine.Infrastructure.Tests.FakeRules;
 using RulesEngine.Rules;
 

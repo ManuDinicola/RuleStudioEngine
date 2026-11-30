@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using RulesEngine.Infrastructure.Configuration;
+using RulesEngine.Infrastructure.Files;
 using RulesEngine.Infrastructure.Postgres;
 using RulesEngine.Rules;
 

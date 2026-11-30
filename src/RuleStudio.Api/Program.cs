@@ -16,6 +16,7 @@ using RuleStudio.Api.TestCases;
 using RuleStudio.Api.TestRuns;
 using RuleStudio.Api.Validation;
 using RuleStudio.Application;
+using RuleStudio.Application.Ports;
 using RuleStudio.Application.Publishing;
 using RuleStudio.Infrastructure.Conditions;
 using RuleStudio.Infrastructure.Engine;

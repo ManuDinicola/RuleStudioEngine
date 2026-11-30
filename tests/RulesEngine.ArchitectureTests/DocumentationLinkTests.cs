@@ -6,6 +6,7 @@ public sealed partial class DocumentationLinkTests
 {
     [Theory]
     [InlineData("README.md")]
+    [InlineData("docs/architecture.md")]
     [InlineData("docs/rule-studio.md")]
     [InlineData("docs/demo/README.md")]
     [InlineData("docs/SPEC.md")]

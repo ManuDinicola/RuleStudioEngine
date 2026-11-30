@@ -1,5 +1,5 @@
 using BenchmarkDotNet.Attributes;
-using RulesEngine.Application;
+using RulesEngine.Application.Evaluation;
 
 namespace RulesEngine.Benchmarks;
 

@@ -1,5 +1,6 @@
 using RuleStudio.Application.Conditions;
 using RuleStudio.Application.Graphs;
+using RuleStudio.Application.Ports;
 using RuleStudio.Domain;
 
 namespace RuleStudio.Application.Validation;

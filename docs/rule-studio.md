@@ -21,6 +21,7 @@ All names and data in the pictures are made up.
 - [Import and export](#import-and-export)
 - [Conditions](#conditions)
 - [C# rules](#c-rules)
+- [Create a context class in C#](#create-a-context-class-in-c)
 - [Audit log](#audit-log)
 - [When something goes wrong](#when-something-goes-wrong)
 - [Not tested](#not-tested)
@@ -197,6 +198,117 @@ reads. The operators are listed in the [README](../README.md#conditions).
 
 A read-only list of the rules that developers wrote, with their parameters and where they are used. To add one, see
 [Add a rule](../README.md#add-a-rule).
+
+## Create a context class in C#
+
+This section is for developers. A **context class** describes the data that a rule set reads. Studio calls it a context
+schema, and cannot create one: it offers the context classes of the engine.
+
+**1. Write the class** in `src/RulesEngine.Rules/Contexts`, one public type per file. The engine finds it there by its
+`[ContextSchema]` attribute; there is nothing to register.
+
+`InsuranceClaim.cs`
+
+```csharp
+using RulesEngine.Domain;
+
+namespace RulesEngine.Rules;
+
+[ContextSchema("insurance-claim", "Insurance claim")]
+public sealed record InsuranceClaim
+{
+    public required PolicyHolder PolicyHolder { get; init; }
+
+    public required decimal Amount { get; init; }
+
+    public required DateOnly IncidentDate { get; init; }
+
+    public required ClaimKind Kind { get; init; }
+
+    public bool PoliceReport { get; init; }
+
+    public decimal? RepairEstimate { get; init; }
+}
+```
+
+`PolicyHolder.cs`: a nested record, without the attribute
+
+```csharp
+namespace RulesEngine.Rules;
+
+public sealed record PolicyHolder
+{
+    public required int Age { get; init; }
+
+    public string? Email { get; init; }
+}
+```
+
+`ClaimKind.cs`
+
+```csharp
+namespace RulesEngine.Rules;
+
+public enum ClaimKind
+{
+    Fire,
+    Water,
+    Theft,
+}
+```
+
+**2. Know what each part means**
+
+| In C# | Meaning |
+|---|---|
+| `[ContextSchema("insurance-claim", "Insurance claim")]` | The id that rule sets store, and the name that Studio shows. The id is unique. Only the outermost record has it |
+| `required` | The JSON must have the field; without it the answer is `context-invalid` |
+| no `required` | The field may be left out: a `bool` is then `false`, a nullable type is `null` |
+| `?` | The field may be `null`, and a condition can use `isNull` and `isNotNull`. Without `?`, `null` is refused |
+| `init` | Nothing changes the context during an evaluation |
+| an enum | Its names are written in the JSON (`"Water"`), and Studio offers them as a list |
+
+Field names become camelCase (`IncidentDate` is `incidentDate`), and any case is accepted. Extra fields are ignored.
+Use `decimal` for money, `DateOnly` for a date and `DateTimeOffset` for a moment. The README has
+[every supported type](../README.md#context-schemas).
+
+Conditions can use text, numbers, booleans, dates, enums and fields of nested records. Lists and dictionaries are
+allowed in the class, but only a C# rule can read them. A property without a setter (a computed one) is not part of
+the schema.
+
+**3. Build and start the engine.** If the class cannot be used, the engine does not start and says why: two classes
+with the same id, a blank id or name, or a type that JSON cannot read, such as an interface.
+
+```sh
+dotnet test
+dotnet run --project src/RulesEngine.Api
+```
+
+`GET /api/v1/context-schemas` then lists `insurance-claim`. With docker compose, run `docker compose up --build` again.
+
+**4. Use it in Studio.** Within a minute (Studio keeps the list for 60 seconds), **New rule set** and **New condition**
+offer *Insurance claim*. You need no C# rule: conditions such as `policyHolder.age >= 18` work at once. This context
+fits the class:
+
+```json
+{ "policyHolder": { "age": 42, "email": null }, "amount": 1800.50,
+  "incidentDate": "2026-03-14", "kind": "Water" }
+```
+
+**5. Optionally, write C# rules for it**: a class that implements `IRule<InsuranceClaim, ...>`, in
+`src/RulesEngine.Rules/Rules`. See [Add a rule](../README.md#add-a-rule).
+
+**Changing a context class later**
+
+| Change | Effect |
+|---|---|
+| Add an optional field | Safe |
+| Add a `required` field | Callers and test cases that do not send it get `context-invalid` |
+| Rename or remove a field, or change its type | Published versions with conditions on it become **Broken**, and the engine answers `503` for them |
+| Change the id | Every rule set with the old id becomes broken |
+
+To rename a field safely: add the new one as optional, move callers and conditions to it, publish, retire the old
+versions, and only then remove the old field.
 
 ## Audit log
 

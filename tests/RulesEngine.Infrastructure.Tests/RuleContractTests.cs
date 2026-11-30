@@ -1,6 +1,8 @@
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using RulesEngine.Domain;
+using RulesEngine.Infrastructure.Configuration;
+using RulesEngine.Infrastructure.Registry;
 
 namespace RulesEngine.Infrastructure.Tests;
 

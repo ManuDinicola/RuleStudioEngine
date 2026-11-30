@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using RuleStudio.Api.Tests.Persistence;
 using RuleStudio.Application.Engine;
+using RuleStudio.Application.Ports;
 using RuleStudio.Domain;
 using static RuleStudio.Api.Tests.RuleSets.RuleSetHost;
 

@@ -1,6 +1,8 @@
 using System.Text;
-using RulesEngine.Application;
+using RulesEngine.Application.Definitions;
+using RulesEngine.Application.Validation;
 using RulesEngine.Domain;
+using RulesEngine.Infrastructure.Json;
 
 namespace RulesEngine.Infrastructure.Tests;
 

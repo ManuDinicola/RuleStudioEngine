@@ -8,6 +8,7 @@ using Microsoft.Identity.Abstractions;
 using RuleStudio.Api.Auth;
 using RuleStudio.Api.Tests.Auth;
 using RuleStudio.Application.Engine;
+using RuleStudio.Application.Ports;
 
 namespace RuleStudio.Api.Tests.Engine;
 

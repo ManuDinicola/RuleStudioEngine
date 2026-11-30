@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
-using RulesEngine.Application;
+using RulesEngine.Application.Ports.Driven;
+using RulesEngine.Application.Rules;
 
 namespace RuleStudio.Api.Tests.Publishing;
 

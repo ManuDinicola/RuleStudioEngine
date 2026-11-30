@@ -7,12 +7,12 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using RuleStudio.Api.Tests.Engine;
 using RuleStudio.Api.Auth;
+using RuleStudio.Api.Tests.Engine;
 using RuleStudio.Api.Tests.Persistence;
 using RuleStudio.Domain;
 using RuleStudio.Infrastructure.Persistence;
-using RulesEngine.Application;
+using RulesEngine.Application.Ports.Driven;
 using static RuleStudio.Api.Tests.RuleSets.RuleSetHost;
 using static RuleStudio.Api.Tests.Validation.CheckFixtures;
 

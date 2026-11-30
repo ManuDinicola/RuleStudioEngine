@@ -1,8 +1,13 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using RulesEngine.Api;
-using RulesEngine.Application;
-using RulesEngine.Infrastructure;
+using RulesEngine.Api.Auth;
+using RulesEngine.Api.Catalog;
+using RulesEngine.Api.Evaluations;
+using RulesEngine.Api.Http;
+using RulesEngine.Api.Observability;
+using RulesEngine.Api.Definitions;
+using RulesEngine.Application.Ports.Driven;
+using RulesEngine.Infrastructure.Configuration;
 using RulesEngine.Rules;
 
 var builder = WebApplication.CreateBuilder(args);

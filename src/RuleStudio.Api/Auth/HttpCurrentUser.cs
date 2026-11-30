@@ -1,4 +1,5 @@
 using RuleStudio.Application;
+using RuleStudio.Application.Ports;
 
 namespace RuleStudio.Api.Auth;
 

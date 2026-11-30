@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using RulesEngine.Application;
+using RulesEngine.Application.Ports.Driven;
 
 namespace RulesEngine.Api.Tests;
 

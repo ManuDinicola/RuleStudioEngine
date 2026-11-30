@@ -1,3 +1,5 @@
+using RulesEngine.Infrastructure.Files;
+
 namespace RulesEngine.Infrastructure.Tests;
 
 /// <summary>The real loader, with hooks to count, delay or break a load.</summary>

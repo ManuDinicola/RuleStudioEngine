@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using RuleStudio.Api.Auth;
 using RuleStudio.Api.Tests.Auth;
 using RuleStudio.Application;
+using RuleStudio.Application.Ports;
 
 namespace RuleStudio.Api.Tests.Security;
 

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using RuleStudio.Api.Auth;
 using RuleStudio.Application;
+using RuleStudio.Application.Ports;
 
 namespace RuleStudio.Api.Tests.Security;
 

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using RuleStudio.Application.Engine;
+using RuleStudio.Application.Ports;
 using RuleStudio.Infrastructure.Engine;
 
 namespace RuleStudio.Api.Tests.Engine;

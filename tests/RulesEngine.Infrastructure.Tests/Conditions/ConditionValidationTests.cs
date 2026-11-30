@@ -1,4 +1,4 @@
-using RulesEngine.Application;
+using RulesEngine.Application.Validation;
 using RulesEngine.Domain;
 using static RulesEngine.Infrastructure.Tests.Conditions.ConditionHarness;
 

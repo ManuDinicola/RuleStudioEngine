@@ -2,9 +2,10 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using RulesEngine.Application;
+using RulesEngine.Application.Evaluation;
+using RulesEngine.Application.Validation;
 using RulesEngine.Domain;
-using RulesEngine.Infrastructure;
+using RulesEngine.Infrastructure.Configuration;
 using RulesEngine.Rules;
 
 namespace RulesEngine.Benchmarks;

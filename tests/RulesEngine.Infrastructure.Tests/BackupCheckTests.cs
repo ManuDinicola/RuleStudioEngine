@@ -2,7 +2,8 @@ using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using RulesEngine.Application;
+using RulesEngine.Application.Ports.Driven;
+using RulesEngine.Infrastructure.Files;
 
 namespace RulesEngine.Infrastructure.Tests;
 

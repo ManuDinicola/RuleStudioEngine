@@ -2,23 +2,40 @@
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/RulesEngine.Benchmarks/RulesEngine.Benchmarks.csproj" />
   </Folder>
-  <Folder Name="/src/">
-    <Project Path="src/RuleStudio.Api/RuleStudio.Api.csproj" />
+  <Folder Name="/src/" />
+  <Folder Name="/src/RuleStudio/" />
+  <Folder Name="/src/RuleStudio/1. Core/">
     <Project Path="src/RuleStudio.Application/RuleStudio.Application.csproj" />
     <Project Path="src/RuleStudio.Domain/RuleStudio.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/RuleStudio/2. Driven adapters/">
     <Project Path="src/RuleStudio.Infrastructure/RuleStudio.Infrastructure.csproj" />
-    <Project Path="src/RulesEngine.Api/RulesEngine.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/RuleStudio/3. Driving adapters and host/">
+    <Project Path="src/RuleStudio.Api/RuleStudio.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/RulesEngine/" />
+  <Folder Name="/src/RulesEngine/1. Core/">
     <Project Path="src/RulesEngine.Application/RulesEngine.Application.csproj" />
     <Project Path="src/RulesEngine.Domain/RulesEngine.Domain.csproj" />
-    <Project Path="src/RulesEngine.Infrastructure/RulesEngine.Infrastructure.csproj" />
     <Project Path="src/RulesEngine.Rules/RulesEngine.Rules.csproj" />
   </Folder>
+  <Folder Name="/src/RulesEngine/2. Driven adapters/">
+    <Project Path="src/RulesEngine.Infrastructure/RulesEngine.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/RulesEngine/3. Driving adapters and host/">
+    <Project Path="src/RulesEngine.Api/RulesEngine.Api.csproj" />
+  </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/RulesEngine.ArchitectureTests/RulesEngine.ArchitectureTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/RuleStudio/">
     <Project Path="tests/RuleStudio.Api.Tests/RuleStudio.Api.Tests.csproj" />
     <Project Path="tests/RuleStudio.Application.Tests/RuleStudio.Application.Tests.csproj" />
     <Project Path="tests/RuleStudio.Domain.Tests/RuleStudio.Domain.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/RulesEngine/">
     <Project Path="tests/RulesEngine.Api.Tests/RulesEngine.Api.Tests.csproj" />
-    <Project Path="tests/RulesEngine.ArchitectureTests/RulesEngine.ArchitectureTests.csproj" />
     <Project Path="tests/RulesEngine.Domain.Tests/RulesEngine.Domain.Tests.csproj" />
     <Project Path="tests/RulesEngine.Infrastructure.Tests/RulesEngine.Infrastructure.Tests.csproj" />
     <Project Path="tests/RulesEngine.Rules.Tests/RulesEngine.Rules.Tests.csproj" />

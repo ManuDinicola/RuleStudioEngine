@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using RuleStudio.Application.Conditions;
 using RuleStudio.Application.Engine;
 using RuleStudio.Application.Graphs;
+using RuleStudio.Application.Ports;
 using RuleStudio.Application.RuleSets;
 using RuleStudio.Application.TestCases;
 using RuleStudio.Domain;
