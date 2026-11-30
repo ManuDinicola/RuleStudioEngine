@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using RulesEngine.Api.Http;
 
 namespace RulesEngine.Api.Tests;
 
@@ -62,8 +63,8 @@ public sealed class ErrorLimitTests
     [Fact]
     public void The_summary_of_context_errors_has_their_shape()
     {
-        Application.ContextError[] errors =
-            [.. Enumerable.Range(0, 102).Select(i => new Application.ContextError($"f{i}", "is required", ["a"]))];
+        Application.Contexts.ContextError[] errors =
+            [.. Enumerable.Range(0, 102).Select(i => new Application.Contexts.ContextError($"f{i}", "is required", ["a"]))];
 
         var capped = ErrorLimit.Apply(errors);
 

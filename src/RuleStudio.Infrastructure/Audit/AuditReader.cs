@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using RuleStudio.Application.Audit;
+using RuleStudio.Application.Ports;
 using RuleStudio.Infrastructure.Persistence;
 
 namespace RuleStudio.Infrastructure.Audit;

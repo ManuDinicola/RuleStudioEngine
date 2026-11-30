@@ -1,4 +1,5 @@
 using RuleStudio.Application.Engine;
+using RuleStudio.Application.Ports;
 
 namespace RuleStudio.Api.Tests.Engine;
 

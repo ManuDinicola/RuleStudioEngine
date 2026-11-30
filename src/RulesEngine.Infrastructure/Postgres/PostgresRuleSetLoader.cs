@@ -1,8 +1,12 @@
 using System.Buffers;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
-using RulesEngine.Application;
+using RulesEngine.Application.Evaluation;
+using RulesEngine.Application.Ports.Driven;
+using RulesEngine.Application.Validation;
 using RulesEngine.Domain;
+using RulesEngine.Infrastructure.Json;
+using RulesEngine.Infrastructure.RuleSets;
 
 namespace RulesEngine.Infrastructure.Postgres;
 
@@ -14,7 +18,7 @@ internal sealed class PostgresRuleSetLoader(
     PostgresConnections connections,
     IExpressionReader reader,
     JsonRuleSetDefinitionValidator validator,
-    IOptions<RulesEngineOptions> options)
+    IOptions<EvaluationLimitOptions> options)
 {
     // SPEC 2 section 9. The engine role needs select on these two tables only.
     private const string Query = """
@@ -30,7 +34,7 @@ internal sealed class PostgresRuleSetLoader(
         // Read everything first, so that the connection goes back to the pool before validation starts.
         var rows = await ReadAsync(ct).ConfigureAwait(false);
 
-        var limits = new ExpressionLimits(options.Value.MaxDepth, options.Value.MaxNodes);
+        var limits = options.Value.Expression;
         var ruleSets = new List<LoadedRuleSet>();
         var invalid = new List<InvalidRuleSetVersion>();
         foreach (var row in rows)

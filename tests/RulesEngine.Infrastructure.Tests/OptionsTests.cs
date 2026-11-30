@@ -2,6 +2,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using RulesEngine.Application.Evaluation;
+using RulesEngine.Infrastructure.Configuration;
 using RulesEngine.Infrastructure.Postgres;
 
 namespace RulesEngine.Infrastructure.Tests;
@@ -12,12 +14,13 @@ public sealed class OptionsTests
     public void Defaults_match_the_spec()
     {
         var options = new RulesEngineOptions();
+        var limits = new EvaluationLimitOptions();
 
         Assert.Equal("rulesets", options.RuleSetsPath);
-        Assert.True(options.AllowInlineExpressions);
-        Assert.Equal(10, options.MaxDepth);
-        Assert.Equal(200, options.MaxNodes);
-        Assert.Equal(262144, options.MaxRequestBodyBytes);
+        Assert.True(limits.AllowInlineExpressions);
+        Assert.Equal(10, limits.MaxDepth);
+        Assert.Equal(200, limits.MaxNodes);
+        Assert.Equal(262144, limits.MaxRequestBodyBytes);
         Assert.Equal(RuleSetSource.Files, options.RuleSetSource);
         Assert.Equal(60, options.PollSeconds);
     }
@@ -79,9 +82,9 @@ public sealed class OptionsTests
             .Build();
         using var provider = new ServiceCollection().AddRuleSets(configuration).BuildServiceProvider();
 
-        var options = provider.GetRequiredService<IOptions<RulesEngineOptions>>().Value;
+        var limits = provider.GetRequiredService<IOptions<EvaluationLimitOptions>>().Value;
 
-        Assert.Equal(int.Parse(value, System.Globalization.CultureInfo.InvariantCulture), options.MaxDepth);
+        Assert.Equal(int.Parse(value, System.Globalization.CultureInfo.InvariantCulture), limits.MaxDepth);
     }
 
     private static IHost BuildHost(string setting, string value)

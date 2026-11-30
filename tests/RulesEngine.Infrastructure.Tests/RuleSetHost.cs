@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using RulesEngine.Infrastructure.Configuration;
 using RulesEngine.Rules;
 
 namespace RulesEngine.Infrastructure.Tests;

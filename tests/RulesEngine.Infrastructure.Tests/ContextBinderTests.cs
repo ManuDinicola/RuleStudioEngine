@@ -1,5 +1,6 @@
 using System.Text.Json;
-using RulesEngine.Application;
+using RulesEngine.Application.Contexts;
+using RulesEngine.Infrastructure.Json;
 using RulesEngine.Rules;
 
 namespace RulesEngine.Infrastructure.Tests;

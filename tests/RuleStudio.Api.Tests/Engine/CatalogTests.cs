@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using RuleStudio.Api.Auth;
 using RuleStudio.Application.Engine;
+using RuleStudio.Application.Ports;
 
 namespace RuleStudio.Api.Tests.Engine;
 

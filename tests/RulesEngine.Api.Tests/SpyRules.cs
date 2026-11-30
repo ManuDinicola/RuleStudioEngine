@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
-using RulesEngine.Application;
+using RulesEngine.Application.Ports.Driven;
+using RulesEngine.Application.Rules;
 using RulesEngine.Domain;
 
 namespace RulesEngine.Api.Tests;

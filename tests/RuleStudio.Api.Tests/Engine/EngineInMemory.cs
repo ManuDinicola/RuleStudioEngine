@@ -5,8 +5,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using RuleStudio.Application.Engine;
+using RuleStudio.Application.Ports;
 using RuleStudio.Infrastructure.Engine;
-using RulesEngine.Application;
+using RulesEngine.Application.Ports.Driven;
 
 namespace RuleStudio.Api.Tests.Engine;
 

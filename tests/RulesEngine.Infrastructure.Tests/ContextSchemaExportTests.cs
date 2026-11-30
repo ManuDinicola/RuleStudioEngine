@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
-using RulesEngine.Application;
+using RulesEngine.Application.Contexts;
+using RulesEngine.Infrastructure.Json;
 
 namespace RulesEngine.Infrastructure.Tests;
 

@@ -6,6 +6,7 @@ using Microsoft.Identity.Abstractions;
 using Microsoft.Identity.Web;
 using Microsoft.Identity.Web.TokenCacheProviders.InMemory;
 using RuleStudio.Application.Engine;
+using RuleStudio.Application.Ports;
 
 namespace RuleStudio.Infrastructure.Engine;
 

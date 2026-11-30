@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using RuleStudio.Application.Conditions;
+using RuleStudio.Application.Ports;
 
 namespace RuleStudio.Infrastructure.Conditions;
 

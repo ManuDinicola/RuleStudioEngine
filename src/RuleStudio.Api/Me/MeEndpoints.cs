@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using RuleStudio.Api.Auth;
 using RuleStudio.Application;
+using RuleStudio.Application.Ports;
 
 namespace RuleStudio.Api.Me;
 

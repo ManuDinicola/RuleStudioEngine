@@ -2,8 +2,11 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using RulesEngine.Application;
+using RulesEngine.Application.Evaluation;
+using RulesEngine.Application.Ports.Driven;
 using RulesEngine.Domain;
+using RulesEngine.Infrastructure.Configuration;
+using RulesEngine.Infrastructure.Files;
 using RulesEngine.Infrastructure.Tests.FakeRules;
 using RulesEngine.Rules;
 
@@ -215,7 +218,7 @@ public sealed class RuleSetLoadingTests : IDisposable
     {
         _folder.Write("loan.json", SampleRuleSet.Json);
         using var host = RuleSetHost.Build(_folder.Root, _logs);
-        host.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<RulesEngineOptions>>().Value.MaxDepth = 2;
+        host.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<EvaluationLimitOptions>>().Value.MaxDepth = 2;
 
         var thrown = await Assert.ThrowsAsync<RuleSetLoadException>(
             () => host.StartAsync(TestContext.Current.CancellationToken));

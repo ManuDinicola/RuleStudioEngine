@@ -435,7 +435,7 @@ Database roles:
 | Role | Rights |
 |---|---|
 | `rules_migrator` | Owner of schema `rules`; used only by the migration bundle |
-| `rules_studio` | `select, insert, update, delete` on all tables of `rules` |
+| `rules_studio` | `select, insert, update, delete` on all tables of `rules`; only `select, insert` on `audit_event` |
 | `rules_engine` | `select` on `rule_set` and `rule_set_version` only |
 
 The engine query: every `Published` version whose rule set has `archived_at is null`.

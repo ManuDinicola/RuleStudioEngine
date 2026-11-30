@@ -90,7 +90,7 @@ dotnet test tests/RulesEngine.Api.Tests --filter FullyQualifiedName~ScenarioTest
 Adding a rule takes one class, its tests and a rule-set file. Nothing in Domain, Application, Infrastructure or Api
 changes. This example checks a maximum loan amount.
 
-**1. The rule**, in `src/RulesEngine.Rules`, one public type per file. Reuse an input record such as
+**1. The rule**, in `src/RulesEngine.Rules/Rules`, one public type per file. Reuse an input record such as
 `LoanApplication` when the rule reads the same context.
 
 `MaximumAmountParameters.cs`
@@ -207,6 +207,8 @@ A nullable field has `null` in its type, such as `["integer", "null"]`, and a nu
 In a context, an enum is its name as a string (any case); numbers are rejected, and so are combined names such as
 `"Red,Green"` unless the enum has `[Flags]`. An enum type with its own `[JsonConverter]` is read and described by that
 converter instead.
+
+To write one step by step, see [Create a context class in C#](docs/rule-studio.md#create-a-context-class-in-c).
 
 Each rule set names one context schema, and so does each inline evaluation request:
 
@@ -345,7 +347,8 @@ application (client-credentials) token with the role in its `roles` claim. A del
 
 In that app registration, define the app role `RulesEngine.Studio` with applications as its allowed member type, and
 set the access token version to 2. Grant the role to the identity of each calling application, which then requests a
-client-credentials token for the scope `<engine client id>/.default` (or `<engine App ID URI>/.default`). These
+client-credentials token for the scope `<engine client id>/.default` (or `<engine App ID URI>/.default`).
+`AzureAd:Authority` must not be set: it would replace the tenant's own, so it stops startup. These
 steps have not been tried against a tenant: the tests use locally signed tokens. A `ClientId` without the other
 settings stops startup.
 
@@ -505,7 +508,7 @@ One database holds schema `rules`. `deploy/db/roles.sql` creates these roles, wi
 | Role | Used by | Rights |
 |---|---|---|
 | `rules_migrator` | The migration bundle only | Owns schema `rules` |
-| `rules_studio` | Studio | `select`, `insert`, `update`, `delete` on the tables of `rules` (not the migration history) |
+| `rules_studio` | Studio | `select`, `insert`, `update`, `delete` on the tables of `rules` (not the migration history); only `select`, `insert` on `audit_event` |
 | `rules_engine` | The engine | `select` on `rules.rule_set` and `rules.rule_set_version` only |
 
 Each may connect to the database. The engine also needs `RulesEngine__RuleSetSource=Postgres`,
@@ -663,7 +666,8 @@ script and nothing from another origin, so every asset is part of the build.
 | `RuleStudio.Api` | Studio's endpoints, sign-in and security; serves the web app |
 | `RuleStudio.Web` | The web app (React) |
 
-Architecture tests enforce the references and that rules use no network or database library.
+Both applications are hexagons (ports and adapters): see [architecture](docs/architecture.md) for the folders.
+Architecture tests enforce the references, the ports and that rules use no network or database library.
 
 ## Known limitations
 

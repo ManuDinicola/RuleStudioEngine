@@ -1,6 +1,7 @@
 using System.Text.Json;
 using RuleStudio.Application;
 using RuleStudio.Application.Audit;
+using RuleStudio.Application.Ports;
 using RuleStudio.Domain;
 using RuleStudio.Infrastructure.Persistence;
 

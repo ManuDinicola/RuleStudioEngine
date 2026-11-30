@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using RuleStudio.Application.Audit;
 using RuleStudio.Application.Engine;
+using RuleStudio.Application.Ports;
 using RuleStudio.Application.RuleSets;
 using RuleStudio.Infrastructure.Audit;
 

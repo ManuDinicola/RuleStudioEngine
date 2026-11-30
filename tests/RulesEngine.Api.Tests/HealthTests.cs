@@ -3,7 +3,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using RulesEngine.Application;
+using RulesEngine.Application.Ports.Driven;
 using RulesEngine.Domain;
 
 namespace RulesEngine.Api.Tests;

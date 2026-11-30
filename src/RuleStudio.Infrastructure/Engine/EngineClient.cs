@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using RuleStudio.Application.Engine;
 using RuleStudio.Application.Graphs;
+using RuleStudio.Application.Ports;
 
 namespace RuleStudio.Infrastructure.Engine;
 

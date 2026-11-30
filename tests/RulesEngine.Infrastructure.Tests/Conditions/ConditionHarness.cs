@@ -1,7 +1,12 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using RulesEngine.Application;
+using RulesEngine.Application.Contexts;
+using RulesEngine.Application.Evaluation;
+using RulesEngine.Application.Ports.Driven;
+using RulesEngine.Application.Validation;
 using RulesEngine.Domain;
+using RulesEngine.Infrastructure.Configuration;
+using RulesEngine.Infrastructure.Json;
 
 namespace RulesEngine.Infrastructure.Tests.Conditions;
 

@@ -3,7 +3,8 @@ using System.Diagnostics.Metrics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using RulesEngine.Application;
+using RulesEngine.Application.Ports.Driven;
+using RulesEngine.Infrastructure.Files;
 
 namespace RulesEngine.Infrastructure.Tests;
 

@@ -1,6 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
-using RulesEngine.Application;
+using RulesEngine.Application.Contexts;
+using RulesEngine.Application.Ports.Driven;
 using RulesEngine.Domain;
+using RulesEngine.Infrastructure.Configuration;
+using RulesEngine.Infrastructure.Registry;
 using RulesEngine.Infrastructure.Tests.FakeRules;
 using RulesEngine.Rules;
 

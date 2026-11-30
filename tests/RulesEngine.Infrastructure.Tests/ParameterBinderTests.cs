@@ -1,8 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using RulesEngine.Application;
+using RulesEngine.Application.Ports.Driven;
+using RulesEngine.Application.Rules;
 using RulesEngine.Domain;
+using RulesEngine.Infrastructure.Configuration;
+using RulesEngine.Infrastructure.Json;
 using RulesEngine.Rules;
 
 namespace RulesEngine.Infrastructure.Tests;
